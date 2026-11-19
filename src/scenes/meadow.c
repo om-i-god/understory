@@ -153,8 +153,6 @@ typedef struct {
 	float snail_x, snail_dir, snail_hide;
 	/* drums + loudness, each with its own answer */
 	float glow;            /* eased loudness: louder = fuller bloom, more light */
-	float bow, bow_v;      /* kick: the whole meadow bows (a damped spring knocked on each hit) */
-	float rat, rat_v;      /* snare: a quick rattle through the grass */
 	uint32_t hat_seed;     /* hats: which dew drops glint this time */
 	float puff_x[MAX_PUFF], puff_y[MAX_PUFF], puff_age[MAX_PUFF], puff_r[MAX_PUFF];
 	uint8_t puff_mat[MAX_PUFF];
@@ -193,9 +191,10 @@ typedef struct {
 	float lb, lw; /* layer brightness + line-width scale */
 	float puff;                 /* > 0 on the frame a kick lands: it shakes seed loose */
 	float lm, mid;              /* eased lowmid (fern breath), mid (foxglove bells ring) */
-	float bow;                  /* kick bow of every stem (radians-ish, added to sway) */
+	float bow;                  /* gust lean of every stem (radians-ish); rolls across the meadow, see gust_at */
+	float drift;                /* the music clock (ctx->a->drift) */
 	float rat;                  /* snare rattle of the grasses */
-	float kp;                   /* kick pulse 0..1: flower heads swell + brighten */
+	float kp;                   /* gust pulse 0..1: flower heads swell + brighten as the low end pushes */
 	float lift;                 /* loudness light: multiplies plant brightness (quiet ~0.7, loud ~1.15) */
 } dc_t;
 
@@ -365,9 +364,16 @@ static float lw(const dc_t *d, float w)
 	return r < 0.0009f ? 0.0009f : r;
 }
 
+/* the gust lean at x: a front that rolls across the meadow with the music clock, so the stems bow in a
+ * travelling wave rather than all at once */
+static float gust_at(const dc_t *d, float gx)
+{
+	return d->bow * (0.55f + 0.45f * sinf(gx * 5.0f - d->drift * 4.0f));
+}
+
 static float sway_n(const dc_t *d, float gx, float k)
 {
-	return us_noise2(gx * 1.7f - d->wind_t * 0.6f, k) * (0.03f + 0.22f * d->wind) + d->bow + 0.3f * d->rat;
+	return us_noise2(gx * 1.7f - d->wind_t * 0.6f, k) * (0.03f + 0.22f * d->wind) + gust_at(d, gx) + 0.3f * d->rat;
 }
 
 static uint8_t leaf_mat(const dc_t *d, uint32_t h)
@@ -581,7 +587,7 @@ static void draw_wild(dc_t *d, plant_t *p, int pi, float gx, float gy, float vba
 			pa = p->ea[s->parent];
 		}
 		float hgt = us_sat((gy - py) / (H + 1e-3f));
-		float sway = (us_noise2(gx * 1.7f - d->wind_t * 0.6f, k * 0.31f + pi) * (0.03f + 0.22f * d->wind) + d->bow + 0.3f * d->rat) *
+		float sway = (us_noise2(gx * 1.7f - d->wind_t * 0.6f, k * 0.31f + pi) * (0.03f + 0.22f * d->wind) + gust_at(d, gx) + 0.3f * d->rat) *
 			     (0.3f + hgt);
 		float droop = (wither + 0.25f * d->winter) * 0.25f * (s->rel >= 0 ? 1 : -1);
 		float ang = pa + s->rel + sway + droop;
@@ -1194,7 +1200,7 @@ static void insects(dc_t *d, us_world *w, float dens)
 		nf = MAX_FLY;
 	if (nb > MAX_BEE)
 		nb = MAX_BEE;
-	float lift = d->a->kick + 0.6f * d->a->bass; /* the bass sends them up from the flowers */
+	float lift = 1.2f * (d->a->gust - 0.06f) + 0.5f * d->a->bass; /* the low end sends them up from the flowers */
 	/* a hat (bright transient) makes the bees dart */
 	float hat = d->a->beat && d->a->high > 0.4f ? us_sat(d->a->high * (0.5f + d->a->onset)) : 0.0f;
 
@@ -1285,7 +1291,7 @@ static void insects(dc_t *d, us_world *w, float dens)
 			/* working the flower: tiny jittering hover */
 			b->x = tx + 0.004f * us_noise2(b->ph * 6.0f, i * 3.0f);
 			b->y = ty + 0.003f * us_noise2(b->ph * 6.0f, i * 3.0f + 5.0f);
-			b->rest -= dt * (1.0f + 4.0f * d->a->kick);
+			b->rest -= dt * (1.0f + 4.0f * d->a->gust);
 			if (hat > 0 && us_rand(r) < 0.55f * hat) { /* startled off the flower */
 				b->rest = 0;
 				b->vx = us_randr(r, -0.7f, 0.7f) * hat;
@@ -1972,22 +1978,6 @@ static float env(float cur, float x, float atk, float rel, float dt)
 	return us_approach(cur, x, x > cur ? atk : rel, dt);
 }
 
-/* damped spring (period s, damping ratio z), sub-stepped so a long frame can't blow it up */
-static void spring(float *x, float *v, float period, float z, float dt, float lim)
-{
-	float W = US_TAU / period, h = us_clampf(dt, 0.0f, 0.1f);
-	int ns = 1 + (int)(h / 0.005f);
-	h /= ns;
-	for (int q = 0; q < ns; q++) {
-		*v += (-W * W * *x - 2.0f * z * W * *v) * h;
-		*x += *v * h;
-	}
-	*x = us_clampf(*x, -lim, lim);
-	*v = us_clampf(*v, -4.0f, 4.0f);
-	if (!(*x == *x) || !(*v == *v)) /* never carry a NaN */
-		*x = *v = 0.0f;
-}
-
 /* turf texture below each crest: grass ticks that lean with the wind, far wildflower speckle, pebbles */
 static void hill_texture(dc_t *d, int L, float dens)
 {
@@ -2029,7 +2019,7 @@ static void hill_texture(dc_t *d, int L, float dens)
 			}
 			float ln = 0.0035f + 0.0035f * LSCALE[L] * hashf(h + 5);
 			float lean = 0.25f * hashf(h + 6) - 0.1f + 0.5f * d->wind * (0.5f + 0.5f * us_noise2(x * 3.0f - d->wind_t * 0.6f, 1.7f)) +
-				     2.0f * d->bow + 3.0f * d->rat;
+				     2.0f * gust_at(d, x) + 3.0f * d->rat;
 			wline(c, x, y, x + lean * ln, y - ln, 0.001f, (0.17f + 0.1f * hashf(h + 7)) * (0.5f + 0.5f * d->lb) * fade, tm);
 		}
 	}
@@ -2438,7 +2428,7 @@ static void dew_glints(dc_t *d, float dens)
 {
 	st_t *st = d->st;
 	us_canvas *c = d->c;
-	float hv = us_sat(d->a->hat * 1.3f);
+	float hv = us_sat((d->a->shimmer - 0.06f) * 1.5f);
 	if (hv < 0.04f || st->ntip < 4 || d->winter > 0.7f)
 		return;
 	int n = (int)(36 + 44 * dens);
@@ -2785,7 +2775,7 @@ static void goldfinch(dc_t *d, const us_ctx *ctx)
 		st->gf_jolt_v += 6.0f * us_sat(0.4f + 0.7f * a->kick);
 	st->gf_jolt_v += (-st->gf_jolt * 300.0f - st->gf_jolt_v * 14.0f) * rdt;
 	st->gf_jolt += st->gf_jolt_v * rdt;
-	st->gf_sing = us_approach(st->gf_sing, us_sat(a->hat * 1.4f) * (st->gf_mode == 2), 0.03f, rdt);
+	st->gf_sing = us_approach(st->gf_sing, us_sat((a->shimmer - 0.06f) * 1.6f) * (st->gf_mode == 2), 0.08f, rdt);
 	st->gf_crouch = us_approach(st->gf_crouch, 0.0f, 0.5f, rdt);
 	if (st->gf_mode == 0)
 		return;
@@ -2896,7 +2886,7 @@ static void grasshoppers(dc_t *d, const us_ctx *ctx, float dens)
 	int want = (int)((0.7f + 2.6f * warm) * (0.45f + 0.8f * dens) * (0.5f + 0.5f * us_sat(ctx->w->insects + 0.5f)) + 0.2f);
 	if (want > NHOP)
 		want = NHOP;
-	st->gh_rub = us_approach(st->gh_rub, us_sat(a->hat * 1.6f), 0.04f, ctx->real_dt); /* they fiddle to the hats */
+	st->gh_rub = us_approach(st->gh_rub, us_sat((a->shimmer - 0.06f) * 1.8f), 0.08f, ctx->real_dt); /* they fiddle to the hats */
 	float day = us_smooth(0.05f, 0.3f, ctx->w->daylight);
 	for (int i = 0; i < NHOP; i++) {
 		if (!st->gh_on[i]) {
@@ -2973,9 +2963,8 @@ static void ladybird(dc_t *d, const us_ctx *ctx)
 		return;
 	float warm = 1.0f - us_sat(d->winter * 1.5f + 0.6f * d->autumn);
 	float day = ctx->w->daylight;
-	st->lb_glint = us_approach(st->lb_glint, 0.0f, 0.08f, ctx->real_dt);
-	if (a->hat_hit)
-		st->lb_glint = us_sat(0.5f + a->hat);
+	/* the shell glints with the shimmer (hats + air), easing in and out */
+	st->lb_glint = us_approach(st->lb_glint, us_sat((a->shimmer - 0.06f) * 1.6f), 0.1f, ctx->real_dt);
 	if (st->lb_mode == 0) {
 		st->lb_t -= dt;
 		if (st->lb_t <= 0 && warm > 0.3f && day > 0.1f) {
@@ -3256,6 +3245,159 @@ static void fore_blades(dc_t *d, float dens)
 	}
 }
 
+
+/* ---- lush: the sward and the hedgerow shrubs ----------------------------
+ * Dense growth drawn as dark-filled masses with a fine lit rim: the fill hides what stands behind it, so
+ * the layers read in depth. Both lean with the gust front (gust_at) and flutter with the ripple. */
+
+/* an overwriting disc (darker than what is behind it: the MAX blend can only brighten) */
+static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t mat)
+{
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	int j0 = (int)floorf((y - r) * c->s), j1 = (int)ceilf((y + r) * c->s);
+	int i0 = (int)floorf((x - r) * c->s), i1 = (int)ceilf((x + r) * c->s);
+	if (j0 < 0) j0 = 0;
+	if (i0 < 0) i0 = 0;
+	if (j1 > c->h - 1) j1 = c->h - 1;
+	if (i1 > c->w - 1) i1 = c->w - 1;
+	float rr = r * c->s, cx = x * c->s, cy = y * c->s;
+	if (!(rr > 0) || rr > 4096)
+		return;
+	for (int j = j0; j <= j1; j++) { /* one span per row */
+		float dy = j + 0.5f - cy, q2 = rr * rr - dy * dy;
+		if (q2 <= 0)
+			continue;
+		float hw = sqrtf(q2);
+		int a = (int)ceilf(cx - hw - 0.5f), b = (int)floorf(cx + hw - 0.5f);
+		if (a < i0)
+			a = i0;
+		if (b > i1)
+			b = i1;
+		if (a > b)
+			continue;
+		memset(c->ink + (size_t)j * c->w + a, iv, (size_t)(b - a + 1));
+		memset(c->mat + (size_t)j * c->w + a, mat, (size_t)(b - a + 1));
+	}
+}
+
+/* a band of tussocky grass along a layer's crest: irregular clumps of pointed blades, filled dark, the blade
+ * tips rimmed. Several rows per layer step down the slope, each hiding the one behind. */
+static void sward(dc_t *d, int L, int row, float dens, float growth)
+{
+	us_canvas *c = d->c;
+	if (d->winter > 0.8f)
+		return;
+	float A = d->A;
+	static const float ROWGAP[NL] = {0.02f, 0.034f, 0.04f};
+	float yo = ROWGAP[L] * row;
+	float hgt = (0.04f + 0.035f * dens) * LSCALE[L] * (0.8f + 0.35f * growth) * (1.0f - 0.6f * d->winter) *
+		    (1.0f + 0.25f * row);
+	int ntip = (int)((70 + 60 * dens) * (L == 0 ? 1.3f : 1.0f) * (1.0f - 0.15f * row));
+	if (ntip > 180)
+		ntip = 180;
+	uint8_t m = d->autumn > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
+	float fillv = d->crisp ? STEP1 * (0.55f + 0.1f * L) : (0.018f + 0.012f * L + 0.006f * row) * (0.7f + 0.3f * d->lift);
+	float rimv = d->crisp ? STEP1 * (0.9f + 0.2f * L) : (0.2f + 0.12f * LBRIGHT[L] + 0.04f * row) * d->lift;
+	float cover = ROWGAP[L] + 0.014f; /* reaches down past the next row's tips */
+	enum { CH = 9 };
+	for (int c0 = 0; c0 < ntip; c0 += CH) {
+		int c1 = c0 + CH < ntip ? c0 + CH : ntip;
+		float pts[2 * 40], rim[2 * 24];
+		int n = 0, nr = 0;
+		for (int k = c0; k <= c1; k++) {
+			uint32_t h = (uint32_t)(k + L * 977 + row * 4111) * 2654435761u;
+			float u = (float)k / ntip;
+			float gx = u * A, gy = ground_y(u, L) + 0.003f + yo;
+			/* clumps: a low-frequency height field, so tussocks rise and dip along the crest */
+			float clump = 0.5f + 0.5f * us_noise2(u * 14.0f + row * 5.0f, 7.7f + L);
+			float notch = hgt * (0.1f + 0.35f * clump * hashf(h + 9));
+			pts[2 * n] = gx;
+			pts[2 * n + 1] = gy - notch;
+			n++;
+			rim[2 * nr] = gx;
+			rim[2 * nr + 1] = gy - notch;
+			nr++;
+			if (k == c1)
+				break;
+			float um = (k + 0.25f + 0.5f * hashf(h)) / ntip;
+			float tx = um * A, ty = ground_y(um, L) + 0.003f + yo;
+			float th = hgt * (0.3f + 1.1f * clump) * (0.55f + 0.6f * hashf(h + 3));
+			float lean = sway_n(d, tx, 40.0f + L * 7.0f + row * 3.0f + hashf(h + 1)) * 1.6f + 3.0f * d->rat +
+				     (hashf(h + 4) - 0.5f) * 0.5f;
+			pts[2 * n] = tx + lean * th;
+			pts[2 * n + 1] = ty - th;
+			n++;
+			rim[2 * nr] = pts[2 * n - 2];
+			rim[2 * nr + 1] = pts[2 * n - 1];
+			nr++;
+			if (!d->crisp && L > 0) { /* a fine blade inside the clump, rooted beside the tip */
+				float f = 0.5f + 0.35f * hashf(h + 5);
+				float o = (hashf(h + 6) - 0.5f) * 1.2f * A / ntip;
+				wline(c, tx + o, ty, tx + o + lean * th * f * 1.2f, ty - th * f, 0.0009f, rimv * 0.4f, m);
+			}
+		}
+		/* the bottom edge follows the ground back to the start */
+		for (int k = c1; k >= c0 && n < 40; k -= 2) {
+			float u = (float)k / ntip;
+			pts[2 * n] = u * A;
+			pts[2 * n + 1] = ground_y(u, L) + yo + cover;
+			n++;
+		}
+		if (n < 40 && ((c1 - c0) & 1)) {
+			float u = (float)c0 / ntip;
+			pts[2 * n] = u * A;
+			pts[2 * n + 1] = ground_y(u, L) + yo + cover;
+			n++;
+		}
+		if (!d->crisp) /* pixel keeps its own solid ground: the tufts are just the lit blade line */
+			fill_poly(c, pts, n, fillv, m);
+		wpoly(c, rim, nr, d->crisp ? 0.003f : 0.001f, rimv, m);
+	}
+}
+
+/* hedgerow shrubs on the far and mid crests: rounded leafy masses, dark with a scalloped lit top */
+static void shrubs(dc_t *d, int L, float dens, float growth)
+{
+	us_canvas *c = d->c;
+	float A = d->A;
+	int n = (int)((L == 0 ? 7 : 4) + (L == 0 ? 7 : 4) * dens);
+	uint8_t m = d->autumn > 0.55f ? US_MAT_EARTH : (d->winter > 0.55f ? US_MAT_STEM : US_MAT_LEAF);
+	float fillv = d->crisp ? STEP1 : (0.03f + 0.025f * L) * (0.7f + 0.3f * d->lift);
+	float rimv = d->crisp ? STEP2 * 0.75f : (0.3f + 0.15f * LBRIGHT[L]) * d->lift;
+	for (int i = 0; i < n; i++) {
+		uint32_t h = (uint32_t)(i * 131 + L * 7919) * 2246822519u + 17u;
+		float u = (i + 0.2f + 0.6f * hashf(h)) / n;
+		float gx = u * A, gy = ground_y(u, L) + 0.004f;
+		float R = (0.06f + 0.05f * hashf(h + 1)) * LSCALE[L] * (0.7f + 0.4f * growth) * (1.0f - 0.25f * d->winter);
+		int nb = 4 + (int)(4 * hashf(h + 2));
+		float cx[8], cy[8], cr[8];
+		for (int b = 0; b < nb; b++) {
+			float f = (b + 0.5f) / nb - 0.5f;
+			float hb = 1.0f - 2.2f * f * f; /* taller in the middle */
+			float lean = gust_at(d, gx) * 0.9f + 0.4f * d->rat;
+			cr[b] = R * (0.5f + 0.35f * hashf(h + 10 + b)) * (0.8f + 0.3f * hb);
+			cx[b] = gx + f * R * 2.6f + lean * R * hb * 1.5f;
+			cy[b] = gy - R * (0.35f + 0.85f * hb * hashf(h + 20 + b) + 0.25f);
+		}
+		for (int b = 0; b < nb; b++)
+			fill_disc(c, cx[b], cy[b], cr[b], fillv, m);
+		fill_disc(c, gx, gy - R * 0.2f, R * 1.1f, fillv, m);
+		/* the lit crown: little leaf scallops on the upper rim of each lobe */
+		for (int b = 0; b < nb; b++) {
+			enum { NS = 13 };
+			float pl[2 * NS];
+			float flick = 0.12f * (d->a->shimmer - 0.06f);
+			for (int k = 0; k < NS; k++) { /* the upper rim, scalloped into leaves that flicker with the shimmer */
+				float an = US_PI * (1.08f + 0.84f * k / (NS - 1));
+				float rk = cr[b] * (1.0f + ((k & 1) ? 0.07f + flick * sinf(d->t * 9.0f + k + b * 2.0f) : -0.03f));
+				pl[2 * k] = cx[b] + cosf(an) * rk;
+				pl[2 * k + 1] = cy[b] + sinf(an) * rk;
+			}
+			wpoly(c, pl, NS, d->crisp ? 0.003f : 0.001f, rimv, m);
+		}
+	}
+}
+
 /* ---- frame ----------------------------------------------------------- */
 
 static void life_cycle(st_t *st, plant_t *p, const us_ctx *ctx, float grow_k, float drive, dc_t *d)
@@ -3331,7 +3473,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	d.autumn = us_world_season_w(w, 2);
 	d.winter = us_world_season_w(w, 3);
 
-	static const float want_base[NL] = {9.0f, 5.0f, 4.0f}, want_d[NL] = {12.0f, 9.0f, 8.0f};
+	static const float want_base[NL] = {11.0f, 7.0f, 5.0f}, want_d[NL] = {11.0f, 10.0f, 9.0f};
 	for (int L = 0; L < NL; L++) {
 		int want = (int)(want_base[L] + dens * want_d[L]);
 		if (want > MAX_PL)
@@ -3377,7 +3519,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		st->inited = 1;
 	}
 
-	st->bass_env = us_approach(st->bass_env, us_sat(a->bass * 0.8f + a->kick * 0.6f), 0.08f, ctx->real_dt);
+	st->bass_env = us_approach(st->bass_env, us_sat(a->bass * 0.6f + (a->gust - 0.06f) * 0.7f), 0.15f, ctx->real_dt);
 	{
 		float rdt = ctx->real_dt;
 		st->sub_env = env(st->sub_env, a->sub, 0.1f, 0.6f, rdt);
@@ -3395,28 +3537,25 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		/* loudness: the light and fullness of the meadow (louder = more open, brighter) */
 		st->glow = env(st->glow, us_sat(a->level * us_sat(a->active * 1.5f)), 0.7f, 1.3f, rdt);
 		st->bloom_env = env(st->bloom_env, a->bass, 0.6f, 1.5f, rdt);
-		st->wind_env = env(st->wind_env, a->high * 0.7f + a->air * 0.3f, 0.5f, 1.5f, rdt);
-		/* kick: every stem bows downwind together (a damped spring knocked on each hit) and the
-		 * flower heads swell with the pulse; it is over well before the next beat */
+		st->wind_env = env(st->wind_env, a->high * 0.5f + a->air * 0.2f + 0.6f * (a->flow - 0.06f), 0.5f, 1.5f, rdt);
+		/* gusts (kick + low end): the stems lean downwind in a front that rolls across the meadow and
+		 * the flower heads swell; ripples (snare + mids): a flutter through the grass. Both are springs
+		 * with momentum (core flow signals), so the meadow sways with the music rather than jolting.
+		 * The hits themselves only shake loose seed, pollen and the odd startled creature. */
 		d.puff = 0;
 		if (a->kick_hit) {
 			float k0 = us_sat(0.45f + 0.7f * a->kick);
-			st->bow_v += 1.1f * k0;
 			d.puff = k0;
 			if (k0 > 0.6f)
 				st->snail_hide = 1.0f;
 		}
-		/* snare: a quick shiver runs through the meadow, flower heads twitch on their stalks and
-		 * pollen bursts loose (the bursts are thrown further down, once the flowers are placed) */
-		if (a->snare_hit)
-			st->rat_v += (st->rat > 0 ? -1.0f : 1.0f) * 1.6f * us_sat(0.45f + 0.7f * a->snare);
-		spring(&st->bow, &st->bow_v, 0.34f, 0.7f, rdt, 0.12f);
-		spring(&st->rat, &st->rat_v, 0.16f, 0.35f, rdt, 0.06f);
+		float gu = us_sat((a->gust - 0.06f) * 1.06f), ri = us_sat((a->ripple - 0.06f) * 1.06f);
+		d.bow = 0.17f * gu * (0.75f + 0.25f * a->gust_dir);
+		d.rat = 0.045f * ri * sinf(d.t * 7.0f) * (0.6f + 0.4f * sinf(d.t * 2.3f + 1.0f));
 		if (a->hat_hit)
 			st->hat_seed++;
-		d.bow = st->bow;
-		d.rat = st->rat;
-		d.kp = us_sat(a->kick * 1.15f);
+		d.kp = us_sat(gu * 1.1f);
+		d.drift = (float)fmod(a->drift, 10000.0);
 		d.lift = 0.62f + 0.6f * st->glow;
 		st->snail_hide = us_approach(st->snail_hide, 0.0f, 1.8f, dt);
 		st->midge_t += dt * (1.0f + 3.5f * st->hi_env);
@@ -3434,7 +3573,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	sky(&d, ctx, dens);
 
 	float grow_k = 0.06f * (0.35f + w->moisture) * (0.6f + 1.2f * w->mycelium) * (1.0f - 0.85f * d.winter);
-	float drive = 0.12f + 1.1f * a->bass + 0.6f * a->kick + 0.2f * a->level;
+	float drive = 0.12f + 1.1f * a->bass + 0.6f * (a->gust - 0.06f) + 0.2f * a->level;
 	st->nanch = 0;
 	st->ntip = 0;
 
@@ -3470,6 +3609,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				    (0.32f + 0.25f * snow) * (0.5f + 0.5f * LBRIGHT[L]) + 0.2f * (L == 2), snow > 0.5f ? US_MAT_WATER : US_MAT_EARTH);
 			hill_texture(&d, L, dens);
 		}
+		if (L < 2)
+			shrubs(&d, L, dens, w->growth);
+		for (int row = 0; row < (L == 0 ? 2 : 3); row++)
+			sward(&d, L, row, dens, w->growth);
 		if (L == 1) /* the hare sits low: the mid meadow's grass and plants grow in front of it */
 			hare(&d, ctx);
 		/* ---- grass tufts along this layer's crest ---- */
