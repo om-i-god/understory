@@ -510,51 +510,6 @@ static void destroy(void *p) { free(p); }
 static void fpoly(us_canvas *c, const float *p, int n, float clip, float v, uint8_t mat);
 static void flimb(us_canvas *c, float ax, float ay, float bx, float by, float w0, float w1, float v, uint8_t m);
 
-/* a far spruce on the shore: Ink fills it dark (it hides what stands behind) with a fine lit rim; lean sways the
- * tip (the gust front rolling along the far shore) */
-static void spruce(us_canvas *c, int crisp, float x, float y, float h, float w, float v, float lean)
-{
-	/* 4 tiers of drooping boughs */
-	if (crisp) {
-		for (int k = 0; k < 4; k++) {
-			float t0 = k / 4.0f, t1 = (k + 1.4f) / 4.0f;
-			float ty = y - h + h * t0;
-			float by = y - h + h * (t1 > 1 ? 1 : t1) - h * 0.08f;
-			float bw = w * (0.35f + 0.65f * t1);
-			float lx = lean * (1.0f - t0);
-			us_tri(c, x + lx, ty, x + lx - bw, by, x + lx + bw, by, v, US_MAT_LEAF);
-		}
-		us_line(c, x, y - h * 0.1f, x, y, 0.004f, v, US_MAT_STEM);
-		return;
-	}
-	float pts[2 * 20];
-	int n = 0;
-	pts[n++] = x - w * 0.15f;
-	pts[n++] = y;
-	for (int k = 3; k >= 0; k--) {
-		float t = (k + 1) / 4.0f, lx = lean * (1.0f - t) * (1.0f - t);
-		pts[n++] = x + lx - w * (0.3f + 0.7f * t);
-		pts[n++] = y - h + h * t - h * 0.04f;
-		pts[n++] = x + lx - w * 0.2f * t;
-		pts[n++] = y - h + h * t - h * 0.2f;
-	}
-	pts[n++] = x + lean;
-	pts[n++] = y - h;
-	int nl = n / 2;
-	for (int k = 0; k < 4; k++) {
-		float t = (k + 1) / 4.0f, lx = lean * (1.0f - t) * (1.0f - t);
-		pts[n++] = x + lx + w * 0.2f * t;
-		pts[n++] = y - h + h * t - h * 0.2f;
-		pts[n++] = x + lx + w * (0.3f + 0.7f * t);
-		pts[n++] = y - h + h * t - h * 0.04f;
-	}
-	pts[n++] = x + w * 0.15f;
-	pts[n++] = y;
-	fpoly(c, pts, n / 2, 9.0f, v * 0.07f, US_MAT_LEAF);
-	hpoly(c, pts, nl, v, US_MAT_LEAF);
-	hpoly(c, pts + 2 * (nl - 1), n / 2 - nl + 1, v, US_MAT_LEAF);
-}
-
 /* now and then a fox trots along the shore in front of the spruces, with its reflection */
 static void fox(st_t *s, const us_ctx *ctx, us_canvas *c, float day)
 {
@@ -865,7 +820,7 @@ static void caribou_draw(st_t *s, us_canvas *c, int i, float A, float lit, float
 {
 	cari_t *k = &s->ca[i];
 	int cr = c->crisp;
-	float cs = cari_sc(i), d = k->d, x = k->x * A, gy = cari_gy(k->x);
+	float cs = cari_sc(i) * (cr ? 1.2f : 1.0f), d = k->d, x = k->x * A, gy = cari_gy(k->x);
 	float walk = k->mode == 0 ? 1.0f : 0.0f;
 	float by = gy - 0.68f * cs + 0.015f * cs * sinf(k->ph * 2.0f) * walk;
 	fx_t F;
@@ -881,43 +836,80 @@ static void caribou_draw(st_t *s, us_canvas *c, int i, float A, float lit, float
 	for (int pass = cr ? 1 : 0; pass < 2; pass++) {
 		float e = pass ? 0.0f : 0.0016f / cs; /* rim width, in body units */
 		uint8_t rm = US_MAT_LEAF;
-		float vb = pass ? (cr ? 0.1f : 0.075f) : rimv, vp = pass ? (cr ? 0.5f : 0.24f) * (0.8f + 0.4f * lit) : rimv;
-		float va = pass ? (cr ? 0.45f : 0.3f) : rimv;
+		float vb = pass ? (cr ? 0.1f : 0.075f) : rimv, vp = pass ? (cr ? 0.62f : 0.3f) * (0.8f + 0.4f * lit) : rimv;
+		float va = pass ? (cr ? 0.5f : 0.32f) : rimv;
 		uint8_t me = pass ? US_MAT_EARTH : rm, mp = pass ? US_MAT_ACCENT : rm;
-		/* legs: long, dark, big hooves; a slow walk; the near foreleg paws on the kick */
+		/* legs: jointed -- the foreleg drops from the shoulder to an elbow, a knee and the hoof; the hind leg
+		 * angles forward to the stifle and back to a high hock; the far pair a shade darker. A slow walk; the
+		 * near foreleg paws on the kick. */
 		for (int l = 0; l < 4; l++) {
 			int front = l < 2, far = (l & 1) == 0;
-			float lv = pass ? (far ? vb * 0.75f : vb) : vb;
-			float ax = (front ? 0.36f : -0.4f) + (far ? (front ? -0.06f : 0.06f) : 0.0f), ay = 0.12f;
-			float wx, wy;
-			fx_pt(&F, ax, ay, &wx, &wy);
+			float lv = pass ? (far ? vb * 0.7f : vb) : vb;
+			float ox = far ? (front ? -0.06f : 0.07f) : 0.0f;
 			float ph = k->ph + ((l == 0 || l == 3) ? 0.0f : US_PI);
-			float sw = 0.14f * cs * sinf(ph) * walk, lift = 0.05f * cs * us_sat(sinf(ph + 1.5f)) * walk;
+			float sw = 0.16f * sinf(ph) * walk, lift = 0.06f * us_sat(sinf(ph + 1.5f)) * walk;
 			if (front && !far && k->paw > 0.0f) { /* the scrape: up, forward, and back */
 				float pp = 1.0f - k->paw;
-				sw += 0.14f * cs * sinf(US_TAU * pp);
-				lift += 0.12f * cs * sinf(US_PI * pp);
+				sw += 0.16f * sinf(US_TAU * pp);
+				lift += 0.14f * sinf(US_PI * pp);
 			}
-			float fxw = wx + d * sw, fyw = gy - lift;
-			float kx = 0.5f * (wx + fxw) + (front ? d * 0.03f : -d * 0.08f) * cs, ky = 0.5f * (wy + fyw);
-			flimb(c, wx, wy, kx, ky, ((front ? 0.09f : 0.13f) + e) * cs, (0.05f + e) * cs, lv, me);
-			flimb(c, kx, ky, fxw, fyw, (0.045f + e) * cs, (0.045f + e) * cs, lv, me);
-			float hp[8] = {fxw - (0.07f + e) * cs, fyw + e * cs, fxw + (0.08f + e) * cs, fyw + e * cs, fxw + (0.06f + e) * cs, fyw - (0.05f + e) * cs,
-				       fxw - (0.06f + e) * cs, fyw - (0.05f + e) * cs};
-			fpoly(c, hp, 4, 9.0f, lv, me);
+			float fy = 0.68f - lift;
+			if (front) {
+				float ax = 0.33f + ox, ay = 0.06f, ex = 0.37f + ox + 0.2f * sw, ey = 0.27f;
+				float kx = 0.35f + ox + 0.6f * sw, ky = 0.46f - 0.5f * lift, hx_ = 0.36f + ox + sw;
+				fx_seg(&F, ax, ay, ex, ey, 0.1f + e, 0.065f + e, lv, me);
+				fx_seg(&F, ex, ey, kx, ky, 0.06f + e, 0.045f + e, lv, me);
+				fx_seg(&F, kx, ky, hx_, fy, 0.04f + e, 0.035f + e, lv, me);
+				float hp[8] = {hx_ - 0.06f - e, fy + e, hx_ + 0.08f + e, fy + e, hx_ + 0.06f + e, fy - 0.05f - e, hx_ - 0.05f - e, fy - 0.05f - e};
+				fx_poly(&F, hp, 4, lv, me);
+			} else {
+				float ax = -0.42f + ox, ay = 0.0f, sx = -0.3f + ox + 0.3f * sw, sy = 0.24f;
+				float kx = -0.5f + ox + 0.5f * sw, ky = 0.45f - 0.5f * lift, hx_ = -0.45f + ox + sw;
+				fx_seg(&F, ax, ay, sx, sy, 0.16f + e, 0.08f + e, lv, me);
+				fx_seg(&F, sx, sy, kx, ky, 0.07f + e, 0.045f + e, lv, me);
+				fx_seg(&F, kx, ky, hx_, fy, 0.04f + e, 0.035f + e, lv, me);
+				float hp[8] = {hx_ - 0.06f - e, fy + e, hx_ + 0.08f + e, fy + e, hx_ + 0.06f + e, fy - 0.05f - e, hx_ - 0.05f - e, fy - 0.05f - e};
+				fx_poly(&F, hp, 4, lv, me);
+			}
 		}
-		/* body: deep barrel, high shoulders, rump */
-		fx_ell(&F, 0.0f, 0.0f, 0.6f + e, 0.24f + e, 0.0f, vb, me);
-		fx_ell(&F, 0.3f, -0.07f, 0.3f + e, 0.28f + e, 0.0f, vb, me);
-		fx_ell(&F, -0.42f, -0.03f, 0.23f + e, 0.22f + e, 0.0f, vb, me);
-		/* neck + head: up, or lowered to the snow */
-		fx_seg(&F, 0.46f, 0.06f, hx + 0.02f, hy + 0.06f, 0.15f + e, 0.09f + e, pass ? vp : vb, mp); /* the pale mane under the neck */
-		fx_seg(&F, 0.42f, -0.12f, hx, hy, 0.22f + e, 0.12f + e, vb, me);
-		fx_seg(&F, hx - ca * 0.04f, hy - sa * 0.04f, hx + ca * 0.32f, hy + sa * 0.32f, 0.11f + e, 0.07f + e, vb, me);
-		fx_seg(&F, hx - sa * 0.03f, hy + ca * 0.03f - 0.06f, hx - ca * 0.14f - sa * 0.08f, hy - sa * 0.14f - 0.1f, 0.04f + e, 0.02f + e, vb, me); /* ear */
-		if (pass) { /* a pale flank stripe and rump patch */
-			fx_seg(&F, -0.35f, 0.12f, 0.2f, 0.15f, 0.035f, 0.025f, vp * 0.55f, US_MAT_ACCENT);
-			fx_ell(&F, -0.6f, -0.08f, 0.08f, 0.11f, 0.0f, vp * 0.9f, US_MAT_ACCENT);
+		/* body: a deep rounded chest under a shoulder hump, the back falling to a slimmer rump */
+		{
+			static const float B[16][2] = {{-0.7f, -0.06f}, {-0.62f, -0.18f}, {-0.4f, -0.22f}, {-0.1f, -0.27f}, {0.1f, -0.38f}, {0.26f, -0.5f},
+						       {0.4f, -0.44f}, {0.52f, -0.2f}, {0.6f, 0.06f}, {0.52f, 0.28f}, {0.3f, 0.33f}, {0.05f, 0.26f},
+						       {-0.25f, 0.18f}, {-0.48f, 0.12f}, {-0.62f, 0.06f}, {-0.68f, 0.0f}};
+			float lp[32];
+			for (int q = 0; q < 16; q++) {
+				float dx = B[q][0] + 0.05f, dy = B[q][1], dl = sqrtf(dx * dx + dy * dy) + 1e-4f;
+				lp[2 * q] = B[q][0] + e * dx / dl;
+				lp[2 * q + 1] = B[q][1] + e * dy / dl;
+			}
+			fx_poly(&F, lp, 16, vb, me);
+		}
+		/* neck: thick, sloping forward from the hump to the head (up, or down to the snow) */
+		{
+			float nx = -sa, ny = ca; /* normal to the head's direction */
+			float lp[12] = {0.2f - e, -0.4f - e, 0.38f, -0.42f - e, hx + 0.02f - nx * (0.09f + e), hy - ny * (0.09f + e),
+					hx + 0.02f + nx * (0.08f + e), hy + ny * (0.08f + e), 0.58f + e, 0.1f, 0.42f, 0.14f};
+			fx_poly(&F, lp, 6, vb, me);
+			/* head: broad at the brow, tapering to a blunt muzzle with a soft nose */
+			float hp[14];
+			float L0 = -0.04f, L1 = 0.36f;
+			hp[0] = hx + ca * L0 - nx * (0.085f + e); hp[1] = hy + sa * L0 - ny * (0.085f + e);
+			hp[2] = hx + ca * 0.2f - nx * (0.065f + e); hp[3] = hy + sa * 0.2f - ny * (0.065f + e);
+			hp[4] = hx + ca * (L1 + e) - nx * 0.04f; hp[5] = hy + sa * (L1 + e) - ny * 0.04f;
+			hp[6] = hx + ca * (L1 + 0.02f + e) + nx * 0.03f; hp[7] = hy + sa * (L1 + 0.02f + e) + ny * 0.03f;
+			hp[8] = hx + ca * 0.26f + nx * (0.07f + e); hp[9] = hy + sa * 0.26f + ny * (0.07f + e);
+			hp[10] = hx + ca * 0.05f + nx * (0.1f + e); hp[11] = hy + sa * 0.05f + ny * (0.1f + e);
+			hp[12] = hx + ca * L0 + nx * (0.07f + e); hp[13] = hy + sa * L0 + ny * (0.07f + e);
+			fx_poly(&F, hp, 7, vb, me);
+			fx_seg(&F, hx - sa * 0.03f, hy + ca * 0.03f - 0.06f, hx - ca * 0.14f - sa * 0.08f, hy - sa * 0.14f - 0.1f, 0.045f + e, 0.02f + e, vb, me); /* ear */
+			if (pass) { /* the pale mane hanging under the neck, the pale rump patch, a pale belly line */
+				float mp_[12] = {0.36f, 0.1f, 0.56f, 0.08f, hx + 0.02f + nx * 0.07f, hy + ny * 0.07f, hx - 0.04f + nx * 0.16f, hy + ny * 0.16f + 0.04f,
+						 0.5f, 0.24f, 0.4f, 0.22f};
+				fx_poly(&F, mp_, 6, vp, US_MAT_ACCENT);
+				fx_ell(&F, -0.62f, -0.04f, 0.055f, 0.09f, 0.0f, vp * 0.7f, US_MAT_ACCENT);
+				fx_seg(&F, -0.32f, 0.15f, 0.22f, 0.2f, 0.035f, 0.03f, vp * 0.5f, US_MAT_ACCENT);
+			}
 		}
 		/* antlers: long beams sweeping back and up, curving forward, a few tines and the shovel over the face */
 		float ar = (ha - 0.55f) * 0.9f, arc = cosf(ar), ars = sinf(ar);
@@ -931,10 +923,11 @@ static void caribou_draw(st_t *s, us_canvas *c, int i, float A, float lit, float
 				float lx = beam[q][0] * (0.85f + 0.25f * ee), ly = beam[q][1] * (0.85f - 0.12f * ee);
 				float qx = bx + lx * arc - ly * ars, qy = byy + lx * ars + ly * arc;
 				if (q > 0)
-					fx_seg(&F, px, py, qx, qy, 0.04f + e, 0.026f + e, av, mp);
-				if (q == 3 || q == 4) { /* tines forward */
-					float tx = qx + (0.14f * arc - (-0.08f) * ars), ty = qy + (0.14f * ars + (-0.08f) * arc);
-					fx_seg(&F, qx, qy, tx, ty, 0.03f + e, 0.016f + e, av, mp);
+					fx_seg(&F, px, py, qx, qy, 0.045f + e, 0.03f + e, av, mp);
+				if (q == 2 || q == 3 || q == 4) { /* tines forward */
+					float tl = q == 2 ? 0.12f : 0.16f;
+					float tx = qx + (tl * arc - (-0.09f) * ars), ty = qy + (tl * ars + (-0.09f) * arc);
+					fx_seg(&F, qx, qy, tx, ty, 0.032f + e, 0.016f + e, av, mp);
 				}
 				px = qx;
 				py = qy;
@@ -942,7 +935,7 @@ static void caribou_draw(st_t *s, us_canvas *c, int i, float A, float lit, float
 			if (!ee) { /* the brow shovel */
 				float qx = bx + (-0.04f) * arc - (-0.12f) * ars, qy = byy + (-0.04f) * ars + (-0.12f) * arc;
 				float tx = qx + 0.2f * arc - 0.02f * ars, ty = qy + 0.2f * ars + 0.02f * arc;
-				fx_seg(&F, qx, qy, tx, ty, 0.04f + e, 0.05f + e, av, mp);
+				fx_seg(&F, qx, qy, tx, ty, 0.04f + e, 0.06f + e, av, mp);
 			}
 		}
 	}
@@ -1783,15 +1776,84 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				}
 			}
 		}
-		for (int i = 0; i < (ctx->crisp ? 0 : s->ntr); i++) {
-			spruce_t *t = &s->tr[i];
-			/* keep the full stand ordering stable: skip by hash, not by index */
-			if ((int)(t->x * 997.0f) % s->ntr >= nt)
-				continue;
-			float ln = (0.06f * gust_at(s, t->x * A) + 0.01f * s->rat * sinf((float)ctx->t * 3.6f - t->x * 9.0f)) * t->h;
-			spruce(c, ctx->crisp, t->x * A, SHORE + 0.002f, t->h, t->w, tv, ln);
-			/* mirrored in the still water, dim and shortened */
-			spruce(c, ctx->crisp, t->x * A, SHORE + 0.004f, -t->h * 0.7f, t->w * 0.9f, tv * (ctx->crisp ? 0.5f : 0.32f), ln * 0.7f);
+		if (!ctx->crisp) {
+			/* ink: one continuous forest band -- a low undergrowth line, broken in a few places, with the spruce
+			 * spires rising out of it (uneven, stepped by their bough tiers, taller on the shore's hummocks and
+			 * leaning in the gust front) -- filled dark so it hides the hills behind, with a fine lit rim along
+			 * its top; mirrored, shortened and dimmer, in the still lake */
+			float S = c->s;
+			int sy = (int)(SHORE * S);
+			float *top = s->colR; /* the ray texture is spent by now: reuse it as the band's top per column */
+			for (int px = 0; px < W; px++) {
+				float u = (px + 0.5f) / S / A;
+				float gap = us_noise2(u * 4.3f, 7.7f) + 0.12f;
+				float hum = us_sat(0.5f + 0.9f * us_noise2(u * 2.6f, 3.1f)); /* the shore's hummocks */
+				top[px] = gap < -0.5f ? SHORE + 0.001f : SHORE - (0.006f + 0.01f * hum) * (0.7f + 0.3f * us_noise2(u * 31.0f, 1.9f)) - 0.004f * us_sat(gap + 0.5f);
+			}
+			for (int i = 0; i < s->ntr; i++) {
+				spruce_t *t = &s->tr[i];
+				if ((int)(t->x * 997.0f) % s->ntr >= nt)
+					continue;
+				float gap = us_noise2(t->x * 4.3f, 7.7f) + 0.12f;
+				if (gap < -0.42f)
+					continue;
+				float hum = us_sat(0.5f + 0.9f * us_noise2(t->x * 2.6f, 3.1f));
+				float th = t->h * (1.5f + 1.1f * hum), tw = t->w * (1.1f + 0.5f * hum);
+				float lean = (0.06f * gust_at(s, t->x * A) + 0.01f * s->rat * sinf((float)ctx->t * 3.6f - t->x * 9.0f)) * th;
+				float ax = t->x * A + lean, ay = SHORE + 0.002f - th;
+				int p0 = (int)floorf((ax - tw) * S), p1 = (int)ceilf((ax + tw) * S);
+				for (int px = p0 < 0 ? 0 : p0; px <= p1 && px < W; px++) {
+					float uu = fabsf((px + 0.5f) / S - ax) / tw;
+					if (uu >= 1.0f)
+						continue;
+					float tier = uu * 3.4f;
+					float y = ay + th * (uu * (0.82f + 0.18f * (tier - floorf(tier)))); /* stepped bough tiers */
+					if (y < top[px])
+						top[px] = y;
+				}
+			}
+			/* young spires fill the stands between the tall trees, so the band reads as forest, not hedge */
+			int nfill = (int)(70 + 90 * ctx->p->density);
+			for (int i = 0; i < nfill; i++) {
+				float fx = (i + hash1(i, 3.3f)) / nfill;
+				float gap = us_noise2(fx * 4.3f, 7.7f) + 0.12f;
+				if (gap < -0.42f)
+					continue;
+				float hum = us_sat(0.5f + 0.9f * us_noise2(fx * 2.6f, 3.1f));
+				float th = (0.014f + 0.016f * hash1(i, 5.1f)) * (1.0f + 0.9f * hum), tw = th * 0.32f;
+				float ax = fx * A + 0.04f * gust_at(s, fx * A) * th, ay = SHORE + 0.002f - th;
+				int p0 = (int)floorf((ax - tw) * S), p1 = (int)ceilf((ax + tw) * S);
+				for (int px = p0 < 0 ? 0 : p0; px <= p1 && px < W; px++) {
+					float uu = fabsf((px + 0.5f) / S - ax) / tw;
+					if (uu >= 1.0f)
+						continue;
+					float y = ay + th * uu;
+					if (y < top[px])
+						top[px] = y;
+				}
+			}
+			int fv = 4, rv = 0;
+			for (int px = 0; px < W; px++) {
+				int y0 = (int)floorf(top[px] * S);
+				int ry = sy + (int)((SHORE - top[px]) * 0.75f * S + 0.5f);
+				for (int py = y0 < 0 ? 0 : y0; py <= ry && py < c->h; py++) {
+					size_t ii = (size_t)py * c->w + px;
+					if (py >= sy && py <= sy + 1)
+						continue; /* keep the shoreline */
+					c->ink[ii] = (uint8_t)(py < sy ? fv : rv + 2);
+					c->mat[ii] = US_MAT_LEAF;
+				}
+			}
+			/* the lit rim along the tops (lit by the sky's glow above), and its dim reflection */
+			for (int px = 1; px < W; px += 1) {
+				float x0 = (px - 0.5f) / S, x1 = (px + 0.5f) / S;
+				if (top[px] > SHORE - 0.0005f && top[px - 1] > SHORE - 0.0005f)
+					continue;
+				float g = us_sat(glow[(int)((float)px / W * 63.0f)] * strength * 0.25f);
+				rim(c, x0, top[px - 1], x1, top[px], us_sat(tv * 0.85f + g), US_MAT_LEAF);
+				float r0 = SHORE + (SHORE - top[px - 1]) * 0.75f, r1 = SHORE + (SHORE - top[px]) * 0.75f;
+				rim(c, x0, r0, x1, r1, (tv * 0.85f + g) * 0.3f, US_MAT_LEAF);
+			}
 		}
 		us_line(c, 0, SHORE, A, SHORE, 0.0012f, ctx->crisp ? 0.1f : 0.35f, ctx->crisp ? US_MAT_WATER : US_MAT_EARTH);
 		fox(s, ctx, c, day);
