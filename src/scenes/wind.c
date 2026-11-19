@@ -1246,37 +1246,70 @@ static void draw_drums(st_t *s, us_canvas *c, const us_ctx *ctx, float sgn, floa
 	}
 }
 
-/* a line of poplars along the crest of the far downs, all leaning with the gusts */
+/* a line of poplars along the crest of the far downs: narrow columnar crowns, filled dark with a lit rim
+ * (pixel: solid with a lit top edge), unevenly spaced and of uneven height, some in close pairs, all leaning
+ * with the wind and bowing one after another as the gust rolls along the line */
 static void draw_poplars(const st_t *s, us_canvas *c, const us_ctx *ctx, float A, float sgn, float dayv, float winter)
 {
-	float u0 = s->tree_u < 0.5f ? 0.56f : 0.06f;
-	for (int i = 0; i < 18; i++) {
+	float u0 = s->tree_u < 0.5f ? 0.54f : 0.04f;
+	float fd = (float)fmod(ctx->a->drift, 10000.0);
+	uint8_t tm = winter > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
+	float lf = 1.0f - 0.5f * winter;
+	float u = u0;
+	for (int i = 0; i < 16; i++) {
 		uint32_t hsh = (uint32_t)i * 2246822519u + 5u;
-		float u = u0 + 0.38f * (i + 0.5f * ((hsh >> 9) & 1023) / 1023.0f) / 18.0f;
-		if (i >= 15) /* a few strays */
-			u = ((hsh >> 9) & 1023) / 1023.0f;
-		float x = u * A;
+		float r0 = ((hsh >> 9) & 1023) / 1023.0f, r1 = ((hsh >> 19) & 1023) / 1023.0f, r2 = ((hsh >> 3) & 63) / 63.0f;
+		/* uneven spacing: close pairs, then wider gaps */
+		u += (r0 < 0.35f ? 0.006f : 0.016f + 0.03f * r1);
+		float uu = u;
+		if (i >= 13) /* a few strays out on the downs */
+			uu = r1;
+		float x = uu * A;
 		float gy = ridge(s, 0, x, A) + 0.004f;
-		float th = (0.03f + 0.03f * ((hsh >> 3) & 63) / 63.0f) * (ctx->crisp ? 1.25f : 1.0f);
-		/* they lean with the bass and bow, one after another, as the gust rolls along the line */
-		float bow = s->kpulse * gust_wave(s, ctx, u, lay_s0[0], sgn);
-		float bendk = sgn * ((0.004f + 0.02f * s->gust) * (0.6f + 0.4f * us_noise2(u * 9.0f, (float)ctx->t * (0.8f + 2.0f * s->gust))) +
-				     0.014f * s->bass_s + 0.016f * bow);
-		float tx = x + bendk * th / 0.03f, ty = gy - th;
-		uint8_t tm = winter > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
-		if (ctx->crisp) {
-			float tv = 0.36f * dayv;
-			otri(c, x - th * 0.16f, gy, x + th * 0.16f, gy, tx, ty, tv, tm);
-			otri(c, x - th * 0.16f, gy, x + th * 0.16f, gy, (x + tx) * 0.5f, gy + th * 0.1f, tv, tm);
+		float th = (0.026f + 0.05f * r2 * r2) * (c->crisp ? 1.25f : 1.0f);
+		float bow = s->kpulse * gust_wave(s, ctx, uu, lay_s0[0], sgn);
+		float lean = sgn * ((0.12f + 0.5f * s->gust) * (0.6f + 0.4f * us_noise2(uu * 9.0f, fd * 0.8f)) + 0.35f * s->bass_s +
+				    0.6f * bow); /* top shift per unit of height */
+		float wd = th * (0.13f + 0.06f * r1) * (0.75f + 0.25f * lf);
+		/* the crown outline: from the base up the windward side to the tip, down the lee side */
+		enum { NP = 7 };
+		static const float PF[NP] = {0.12f, 0.22f, 0.38f, 0.55f, 0.72f, 0.87f, 1.0f}; /* height fractions */
+		static const float PW[NP] = {0.55f, 0.9f, 1.0f, 0.92f, 0.72f, 0.42f, 0.0f};    /* half-widths */
+		float P[2 * (2 * NP - 1)];
+		int n = 0;
+		for (int q = 0; q < NP; q++) {
+			float f = PF[q], off = lean * th * f * f;
+			P[2 * n] = x + off - wd * PW[q];
+			P[2 * n + 1] = gy - th * f;
+			n++;
+		}
+		for (int q = NP - 2; q >= 0; q--) {
+			float f = PF[q], off = lean * th * f * f;
+			P[2 * n] = x + off + wd * PW[q] * (1.0f + 0.15f * sgn);
+			P[2 * n + 1] = gy - th * f;
+			n++;
+		}
+		float rv = us_sat((c->crisp ? 0.55f : 0.5f) * dayv * (0.7f + 0.3f * lf));
+		if (c->crisp) {
+			float up = 1.0f / c->s, Q[2 * (2 * NP - 1)];
+			for (int q = 0; q < n; q++) {
+				Q[2 * q] = P[2 * q];
+				Q[2 * q + 1] = P[2 * q + 1] - up;
+			}
+			oline(c, x, gy, x + lean * th * 0.02f, gy - th * 0.12f, 1.0f / c->s, 0.3f * dayv, US_MAT_STEM);
+			fill_poly(c, Q, n, rv, tm);
+			fill_poly(c, P, n, 0.3f * dayv, tm);
 		} else {
-			/* a narrow spindle crown */
-			float tv = 0.4f * dayv;
-			float mx = x + (tx - x) * 0.45f, my = gy - th * 0.45f;
-			wline(c, x - th * 0.06f, gy, mx - th * 0.13f, my, 0.001f, tv, tm);
-			wline(c, mx - th * 0.13f, my, tx, ty, 0.001f, tv, tm);
-			wline(c, x + th * 0.06f, gy, mx + th * 0.13f, my, 0.001f, tv, tm);
-			wline(c, mx + th * 0.13f, my, tx, ty, 0.001f, tv, tm);
-			wline(c, x, gy, (x + mx) * 0.5f, (gy + my) * 0.5f, 0.001f, tv * 0.6f, US_MAT_STEM);
+			wline(c, x, gy, x + lean * th * 0.015f, gy - th * 0.12f, 0.001f, rv * 0.6f, US_MAT_STEM);
+			fill_poly(c, P, n, 0.02f, tm);
+			for (int q = 0; q + 1 < n; q++)
+				wline(c, P[2 * q], P[2 * q + 1], P[2 * q + 2], P[2 * q + 3], 0.001f, q < NP - 1 ? rv : rv * 0.7f, tm);
+			/* a few leaf flecks inside the crown that catch the light */
+			for (int q = 0; q < 3; q++) {
+				float f = 0.3f + 0.2f * q, off = lean * th * f * f;
+				float fx = x + off + wd * 0.3f * (q & 1 ? 1.0f : -1.0f), fy = gy - th * f;
+				wline(c, fx, fy, fx + lean * th * 0.05f, fy - th * 0.08f, 0.0009f, rv * 0.5f, tm);
+			}
 		}
 	}
 }

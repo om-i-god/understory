@@ -331,7 +331,7 @@ static void *create(uint32_t seed)
 		h->hc = 0.57f + 0.075f * k + us_randr(&s->lrng, -0.015f, 0.015f);
 		h->dir = (k & 1) ? 1.0f : -1.0f;
 		h->S = (k == 1 ? 0.058f : 0.074f) * us_randr(&s->lrng, 0.95f, 1.05f);
-		h->head = h->head_t = us_rand(&s->lrng) < 0.5f ? 0.0f : 1.0f;
+		h->head = h->head_t = (k == 0 || us_rand(&s->lrng) < 0.5f) ? 1.0f : 0.0f;
 		h->look_t = us_randr(&s->lrng, 1.0f, 8.0f);
 		h->leg_ph = us_rand(&s->lrng) * US_TAU;
 	}
@@ -1454,12 +1454,13 @@ static void deer_step(st_t *s, const us_audio *a, float A, float dt, float rdt)
 		deer_pos(s, h, A, &x, &y);
 		h->look_t -= dt;
 		if (h->look_t <= 0.0f) {
+			/* the lead hind keeps watch: head up most of the time, grazing only now and then */
 			if (h->head_t > 0.5f) {
 				h->head_t = 0.0f;
-				h->look_t = us_randr(r, 5.0f, 13.0f);
+				h->look_t = k == 0 ? us_randr(r, 1.5f, 3.5f) : us_randr(r, 4.0f, 10.0f);
 			} else {
 				h->head_t = 1.0f;
-				h->look_t = us_randr(r, 2.5f, 6.0f);
+				h->look_t = k == 0 ? us_randr(r, 10.0f, 20.0f) : us_randr(r, 3.0f, 7.0f);
 			}
 		}
 		if (a->snare_hit && h->head < 0.3f && us_rand(r) < 0.6f) {
@@ -1469,7 +1470,7 @@ static void deer_step(st_t *s, const us_audio *a, float A, float dt, float rdt)
 		if (s->struck) {
 			float dx = x - s->hit_x;
 			h->head_t = 1.0f;
-			h->look_t = us_randr(r, 3.0f, 6.0f);
+			h->look_t = us_randr(r, 3.0f, 6.0f) + (k == 0 ? 6.0f : 0.0f);
 			if (fabsf(dx) < 0.7f * A) {
 				h->dir = dx > 0.0f ? 1.0f : -1.0f;
 				h->rest = us_randr(r, 0.6f, 1.2f); /* trot away */
@@ -1502,13 +1503,14 @@ static void deer_step(st_t *s, const us_audio *a, float A, float dt, float rdt)
 			h->rest = 0.0f;
 		}
 		h->leg_ph += fabsf(h->vx) * dt / (0.5f * h->S) * US_TAU;
-		h->head = us_approach(h->head, h->head_t, h->head_t > h->head ? 0.12f : 0.9f, dt); /* a startle is quick */
+		h->head = us_approach(h->head, h->head_t, h->head_t > h->head ? 0.12f : 0.35f, dt); /* a startle is quick, so is the dip to graze */
 	}
 }
 
-/* one part of a deer: a solid silhouette (overwrites what is behind), then in Ink a fine lit outline; in
- * Pixel a pixel of light along its top edge */
-static void deer_part(us_canvas *c, const float *p, int n, float fv, uint8_t fm, float rv, float rk)
+/* one part of a deer: a solid silhouette (overwrites what is behind), then in Ink a fine lit outline (open:
+ * the last edge, where a part joins the body, is left unlined); in Pixel a lit top edge over a dark
+ * red-brown body */
+static void deer_part(us_canvas *c, const float *p, int n, float fv, uint8_t fm, float rv, float rk, int open)
 {
 	if (c->crisp) {
 		float up = 1.0f / c->s, q[2 * 48];
@@ -1516,104 +1518,125 @@ static void deer_part(us_canvas *c, const float *p, int n, float fv, uint8_t fm,
 			q[2 * i] = p[2 * i];
 			q[2 * i + 1] = p[2 * i + 1] - up;
 		}
-		fill_poly(c, q, n, us_sat(rv * rk + 0.1f), US_MAT_ACCENT);
+		fill_poly(c, q, n, us_sat(rv * rk), US_MAT_EARTH);
 		fill_poly(c, p, n, fv, fm);
 	} else {
 		fill_poly(c, p, n, fv, fm);
-		for (int i = 0; i < n; i++) {
+		for (int i = 0; i < n - (open ? 1 : 0); i++) {
 			int j = i + 1 == n ? 0 : i + 1;
 			wline(c, p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], 0.0011f, rv * rk, US_MAT_EARTH);
 		}
 	}
 }
 
+/* a red deer seen side on, in its own frame: x forward, y down, units of its size S, hooves at y = 0.
+ * Deep chest and shoulder, the back rising to the haunch, the neck held up at ~45 degrees with the head and
+ * ears above the back line (or stretched down to graze, the neck still clear), jointed legs: forelegs
+ * nearly straight, hind legs bent back at the hock. */
 static void draw_deer(st_t *s, us_canvas *c, const deer_t *h, float A, float t, float L)
 {
 	float x, y;
 	deer_pos(s, h, A, &x, &y);
-	float S = h->S, d = h->dir, hd = h->head;
 	int crisp = c->crisp;
-	float rv = us_sat((crisp ? 0.42f : 0.34f) + 0.14f * s->lumf + 0.8f * L);
-	float fv = crisp ? us_sat(0.6f * L) : 0.0f;
-	uint8_t fm = crisp && fv > 0.1f ? US_MAT_EARTH : US_MAT_BG;
+	float S = h->S * (crisp ? 1.35f : 1.0f), d = h->dir, hd = h->head;
+	hd = hd * hd * (3.0f - 2.0f * hd); /* passes quickly through the in-between poses */
+	float rv = us_sat((crisp ? 0.95f : 0.4f) + 0.14f * s->lumf + 0.8f * L);
+	float fv = crisp ? 0.5f + 0.2f * L : 0.02f; /* pixel: a mid brown body under a pale lit back */
+	uint8_t fm = crisp ? US_MAT_EARTH : US_MAT_BG;
 #define DX(lx) (x + d * (lx) * S)
 #define DY(ly) (y + (ly) * S)
 	float mv = us_sat(fabsf(h->vx) / 0.03f);
-	/* legs, far pair first: slender but solid, the hind legs bent at the hock */
+	/* legs, far pair first (dimmer) */
 	static const int order[4] = {1, 3, 0, 2};
 	for (int jj = 0; jj < 4; jj++) {
 		int j = order[jj];
 		int hind = j >= 2, nearl = !(j & 1);
-		float lx = hind ? (nearl ? -0.36f : -0.3f) : (nearl ? 0.33f : 0.27f);
+		float lx = hind ? (nearl ? -0.36f : -0.28f) : (nearl ? 0.42f : 0.34f);
 		float ph = h->leg_ph + (float)j * US_PI * 0.5f + (hind ? US_PI : 0.0f) * (float)(j & 1);
-		float sw = mv * 0.15f * sinf(ph), lift = mv * 0.08f * fmaxf(0.0f, cosf(ph));
-		float ty = hind ? -0.74f : -0.68f, w0 = hind ? 0.19f : 0.12f, wk = 0.06f, w1 = 0.045f;
-		float kx = hind ? lx - 0.08f + 0.5f * sw : lx + 0.02f + 0.5f * sw, ky = hind ? -0.36f : -0.3f - 0.5f * lift;
-		float fx = hind ? lx - 0.02f + sw : lx + sw, fy = -lift;
+		float sw = mv * 0.14f * sinf(ph), lift = mv * 0.08f * fmaxf(0.0f, cosf(ph));
+		float jx[4], jy[4], jw[4];
+		if (hind) { /* hip, stifle, hock (bent back), hoof */
+			jx[0] = lx; jy[0] = -0.74f; jw[0] = 0.22f;
+			jx[1] = lx + 0.05f + 0.3f * sw; jy[1] = -0.5f; jw[1] = 0.12f;
+			jx[2] = lx - 0.1f + 0.5f * sw; jy[2] = -0.28f - 0.5f * lift; jw[2] = 0.07f;
+			jx[3] = lx - 0.04f + sw; jy[3] = -lift; jw[3] = 0.045f;
+		} else { /* elbow, knee, fetlock, hoof: nearly straight */
+			jx[0] = lx; jy[0] = -0.66f; jw[0] = 0.15f;
+			jx[1] = lx + 0.01f + 0.4f * sw; jy[1] = -0.34f - 0.4f * lift; jw[1] = 0.07f;
+			jx[2] = lx + 0.02f + 0.8f * sw; jy[2] = -0.1f - lift; jw[2] = 0.05f;
+			jx[3] = lx + 0.05f + sw; jy[3] = -lift; jw[3] = 0.05f;
+		}
 		float rk = nearl ? 0.85f : 0.5f;
-		if (crisp) {
-			float v = nearl ? us_sat(rv * 0.8f) : us_sat(rv * 0.55f);
-			stamp_line(c, DX(lx), DY(ty), DX(kx), DY(ky), v, US_MAT_ACCENT);
-			stamp_line(c, DX(kx), DY(ky), DX(fx), DY(fy), v, US_MAT_ACCENT);
+		if (crisp && S * c->s * 0.06f < 1.2f) { /* pixel: legs a pixel wide */
+			float v = nearl ? fv : us_sat(fv - 0.2f);
+			for (int q = 0; q < 3; q++)
+				stamp_line(c, DX(jx[q]), DY(jy[q]), DX(jx[q + 1]), DY(jy[q + 1]), v, US_MAT_EARTH);
 			continue;
 		}
-		float p[2 * 6] = {DX(lx - w0 * 0.5f), DY(ty), DX(kx - wk * 0.5f), DY(ky), DX(fx - w1 * 0.5f), DY(fy),
-				  DX(fx + w1 * 0.6f), DY(fy), DX(kx + wk * 0.5f), DY(ky), DX(lx + w0 * 0.5f), DY(ty)};
-		deer_part(c, p, 6, fv, fm, rv, rk);
+		float p[2 * 8];
+		for (int q = 0; q < 4; q++) {
+			p[2 * q] = DX(jx[q] - jw[q] * 0.5f);
+			p[2 * q + 1] = DY(jy[q]);
+			p[2 * (7 - q)] = DX(jx[q] + jw[q] * 0.5f);
+			p[2 * (7 - q) + 1] = DY(jy[q]);
+		}
+		deer_part(c, p, 8, fv, fm, rv, rk, 1); /* the top edge (into the body) is left open */
 	}
-	/* body, neck and head in one silhouette; the head grazing (a slow nibble) .. up and looking */
-	float nib = (1.0f - us_sat(hd * 3.0f)) * 0.015f * sinf(t * 1.1f + h->hc * 40.0f);
-	float Hx = us_lerp(0.74f, 0.6f, hd), Hy = us_lerp(-0.34f + nib, -1.3f, hd);
-	float nmx = 0.42f, nmy = -0.92f;
-	float dnx = Hx - nmx, dny = Hy - nmy, dl = sqrtf(dnx * dnx + dny * dny) + 1e-6f;
-	dnx /= dl;
-	dny /= dl;
-	float nx = dny, ny = -dnx; /* the crest side of the neck */
-	float ha = us_lerp(1.42f, 0.6f, hd), hx = cosf(ha), hy = sinf(ha);
-	float nhx = hy, nhy = -hx; /* the forehead side */
-	float ear = 0.35f + 0.65f * h->ear;
-	float ex = -hx * (0.35f + 0.5f * ear) + nhx * (0.95f - 0.45f * ear), ey = -hy * (0.35f + 0.5f * ear) + nhy * (0.95f - 0.45f * ear);
-	float el = sqrtf(ex * ex + ey * ey) + 1e-6f;
+	/* the body: chest, back rising to the haunch, rump and a short tail (it flicks up in the gusts) */
+	float tail = 0.06f * h->ear * (0.6f + 0.4f * sinf(t * 7.0f + h->hc * 9.0f));
+	static const float BODY[] = {-0.56f, -1.02f, -0.44f, -1.09f, -0.28f, -1.07f, -0.08f, -1.0f, 0.12f, -0.99f,
+				     0.3f, -1.06f, 0.42f, -1.08f, 0.58f, -0.92f, 0.62f, -0.76f, 0.54f, -0.6f,
+				     0.32f, -0.54f, 0.0f, -0.55f, -0.26f, -0.6f, -0.46f, -0.66f, -0.6f, -0.8f};
+	enum { NBD = (int)(sizeof(BODY) / sizeof(BODY[0]) / 2) };
+	float P[2 * (NBD + 3)];
+	int n = 0;
+	for (int i = 0; i < NBD; i++) {
+		P[2 * n] = DX(BODY[2 * i]);
+		P[2 * n + 1] = DY(BODY[2 * i + 1]);
+		n++;
+	}
+	/* the tail: a short tuft off the rump */
+	P[2 * n] = DX(-0.66f); P[2 * n + 1] = DY(-0.9f - tail); n++;
+	P[2 * n] = DX(-0.61f); P[2 * n + 1] = DY(-1.0f - tail * 0.5f); n++;
+	deer_part(c, P, n, fv, fm, rv, 1.0f, 0);
+	/* neck + head: the neck leaves the shoulder at ~45 degrees up (head up) or reaches down to the grass */
+	float nib = (1.0f - us_sat(hd * 3.0f)) * 0.02f * sinf(t * 1.1f + h->hc * 40.0f);
+	float na = us_lerp(1.2f, -0.8f, hd); /* angle below horizontal */
+	float dnx = cosf(na), dny = sinf(na);
+	float nbx = 0.44f, nby = -0.9f, nl = us_lerp(0.62f, 0.58f, hd);
+	float Hx = nbx + dnx * nl, Hy = nby + dny * nl + nib;
+	float nx = dny, ny = -dnx; /* crest side */
+	float ha = us_lerp(1.45f, 0.5f, hd), hx = cosf(ha), hy = sinf(ha); /* head: down to graze, forward-down when up */
+	float nhx = hy, nhy = -hx;                                      /* forehead side */
+	float ex = -hx * 0.75f + nhx * 0.6f, ey = -hy * 0.75f + nhy * 0.6f, el = sqrtf(ex * ex + ey * ey) + 1e-6f;
 	ex /= el;
 	ey /= el;
-	float tail = 0.04f + 0.08f * h->ear * (0.6f + 0.4f * sinf(t * 7.0f + h->hc * 9.0f));
-	float L2[] = {-0.56f, -0.86f - tail,
-		      -0.53f, -0.94f,
-		      -0.45f, -1.0f,
-		      -0.32f, -1.01f,
-		      -0.1f, -0.96f,
-		      0.1f, -0.97f,
-		      0.25f, -1.03f,
-		      0.33f, -1.06f,
-		      Hx + nx * 0.08f, Hy + ny * 0.08f,
-		      Hx + nhx * 0.03f - hx * 0.07f, Hy + nhy * 0.03f - hy * 0.07f,
-		      Hx + nhx * 0.05f - hx * 0.04f + ex * 0.16f, Hy + nhy * 0.05f - hy * 0.04f + ey * 0.16f,
-		      Hx + nhx * 0.075f, Hy + nhy * 0.075f,
-		      Hx + nhx * 0.08f + hx * 0.09f, Hy + nhy * 0.08f + hy * 0.09f,
-		      Hx + nhx * 0.04f + hx * 0.29f, Hy + nhy * 0.04f + hy * 0.29f,
-		      Hx + hx * 0.34f, Hy + hy * 0.34f,
-		      Hx - nhx * 0.045f + hx * 0.27f, Hy - nhy * 0.045f + hy * 0.27f,
-		      Hx - nhx * 0.065f - hx * 0.02f, Hy - nhy * 0.065f - hy * 0.02f,
-		      Hx - nx * 0.07f, Hy - ny * 0.07f,
-		      0.52f, -0.8f,
-		      0.47f, -0.66f,
-		      0.3f, -0.58f,
-		      0.05f, -0.56f,
-		      -0.2f, -0.58f,
-		      -0.36f, -0.62f,
-		      -0.5f, -0.7f,
-		      -0.57f, -0.8f};
-	enum { NB = (int)(sizeof(L2) / sizeof(L2[0]) / 2) };
-	float P[2 * NB];
-	for (int i = 0; i < NB; i++) {
-		P[2 * i] = DX(L2[2 * i]);
-		P[2 * i + 1] = DY(L2[2 * i + 1]);
+	float eb = 0.15f * h->ear; /* ears laid back in the gust */
+	float ex2 = ex - hx * eb, ey2 = ey - hy * eb;
+	float N[] = {nbx - nx * 0.15f + 0.04f, nby - ny * 0.15f + 0.08f,
+		     Hx - nx * 0.07f, Hy - ny * 0.07f,
+		     Hx - nhx * 0.075f + hx * 0.04f, Hy - nhy * 0.075f + hy * 0.04f,
+		     Hx - nhx * 0.045f + hx * 0.27f, Hy - nhy * 0.045f + hy * 0.27f,
+		     Hx + hx * 0.34f, Hy + hy * 0.34f,
+		     Hx + nhx * 0.045f + hx * 0.29f, Hy + nhy * 0.045f + hy * 0.29f,
+		     Hx + nhx * 0.085f + hx * 0.07f, Hy + nhy * 0.085f + hy * 0.07f,
+		     Hx + nhx * 0.08f, Hy + nhy * 0.08f,
+		     Hx + nhx * 0.08f + ex2 * 0.21f, Hy + nhy * 0.08f + ey2 * 0.21f,
+		     Hx + nhx * 0.05f - hx * 0.05f, Hy + nhy * 0.05f - hy * 0.05f,
+		     Hx + nhx * 0.04f - hx * 0.06f + ex2 * 0.18f, Hy + nhy * 0.04f - hy * 0.06f + ey2 * 0.18f,
+		     Hx + nhx * 0.01f - hx * 0.1f, Hy + nhy * 0.01f - hy * 0.1f,
+		     Hx + nx * 0.08f, Hy + ny * 0.08f,
+		     nbx + nx * 0.15f - 0.04f, nby + ny * 0.15f + 0.08f};
+	enum { NN = (int)(sizeof(N) / sizeof(N[0]) / 2) };
+	float Q[2 * NN];
+	for (int i = 0; i < NN; i++) {
+		Q[2 * i] = DX(N[2 * i]);
+		Q[2 * i + 1] = DY(N[2 * i + 1]);
 	}
-	deer_part(c, P, NB, fv, fm, rv, 1.0f);
+	deer_part(c, Q, NN, fv, fm, rv, 1.0f, 1);
 	/* the eye catches a little light */
-	if (!crisp) {
-		us_point(c, DX(Hx + hx * 0.1f + nhx * 0.035f), DY(Hy + hy * 0.1f + nhy * 0.035f), 0.0011f, us_sat(rv * 0.9f), US_MAT_LIGHT);
-	}
+	if (!crisp)
+		us_point(c, DX(Hx + hx * 0.12f + nhx * 0.035f), DY(Hy + hy * 0.12f + nhy * 0.035f), 0.0011f, us_sat(rv * 0.9f), US_MAT_LIGHT);
 #undef DX
 #undef DY
 }
