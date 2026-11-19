@@ -1537,11 +1537,6 @@ static void draw_ferns(st_t *st, const us_ctx *ctx, us_canvas *c, int k0, int k1
 			if (!crisp) /* pixel: a solid frond with a lit rachis (at pixel size the rim would cover the blade) */
 				hpoly(c, poly, n, rimv * 0.8f, fm);
 			hpoly(c, rach, NS + 1, rimv, fm);
-			if (!crisp) /* pinna midribs */
-				for (int q = 1; q < NS; q++) {
-					wu_line(c, rach[2 * q], rach[2 * q + 1], ri[2 * (2 * q + 1)], ri[2 * (2 * q + 1) + 1], rimv * 0.45f, fm);
-					wu_line(c, rach[2 * q], rach[2 * q + 1], le[2 * (2 * q + 1)], le[2 * (2 * q + 1) + 1], rimv * 0.45f, fm);
-				}
 		}
 	}
 }
@@ -1966,25 +1961,82 @@ static void draw_backdrop(st_t *st, const us_ctx *ctx, us_canvas *c, float grow_
 	float A = ctx->aspect, dens = ctx->p->density;
 	int crisp = c->crisp;
 	float lift = 0.8f + 0.35f * st->fl_s;
-	/* far trunks: tall, thin, dim, they leave the top of the frame */
+	/* far trees of the wood behind: tapering, slightly leaning trunks with a flared, rooted base, furrowed bark
+	 * and ivy climbing them; they rise into a canopy whose leafy underside closes the top of the frame */
+	uint8_t cm = autumn > 0.55f ? US_MAT_EARTH : (winter > 0.55f ? US_MAT_STEM : US_MAT_LEAF);
 	for (int k = 0; k < 4; k++) {
 		float xf = fmodf(st->tree_x + 0.19f + 0.23f * k + 0.06f * hash1(k * 77u + 5u), 1.0f);
 		if (fabsf(xf - st->tree_x) < 0.1f || (k == 3 && dens < 0.4f))
 			continue;
 		float tx = xf * A, gy = soil_y(xf) - 0.004f;
-		float hw = 0.007f + 0.006f * hash1(k * 31u + 9u);
-		enum { NS = 10 };
-		float poly[2 * 2 * (NS + 1)];
+		float hw = 0.008f + 0.006f * hash1(k * 31u + 9u), lean = (hash1(k * 5u + 1u) - 0.5f) * 0.05f;
+		enum { NS = 12 };
+		float poly[2 * 2 * (NS + 1)], mid[2 * (NS + 1)];
 		for (int q = 0; q <= NS; q++) {
-			float y = -0.01f + (gy + 0.01f) * q / NS;
-			float flare = hw * (1.0f + 0.9f * expf(-(gy - y) / 0.02f));
-			float bend = 0.004f * us_noise2(y * 3.0f, k * 2.1f);
-			poly[2 * q] = tx - flare + bend, poly[2 * q + 1] = y;
-			poly[2 * (2 * NS + 1 - q)] = tx + flare + bend, poly[2 * (2 * NS + 1 - q) + 1] = y;
+			float y = -0.01f + (gy + 0.01f) * q / NS, up = (gy - y) / (gy + 0.01f); /* 1 at the top .. 0 at the foot */
+			float w = hw * (0.55f + 0.45f * (1.0f - up)) * (1.0f + 1.6f * expf(-(gy - y) / 0.014f)); /* taper + root flare */
+			float bend = 0.005f * us_noise2(y * 3.0f, k * 2.1f) + lean * up * up;
+			float knob = 1.0f + 0.12f * us_noise2(y * 30.0f, k * 4.3f);
+			poly[2 * q] = tx - w * knob + bend, poly[2 * q + 1] = y;
+			poly[2 * (2 * NS + 1 - q)] = tx + w + bend, poly[2 * (2 * NS + 1 - q) + 1] = y;
+			mid[2 * q] = tx + bend, mid[2 * q + 1] = y;
 		}
 		fill_poly(c, poly, 2 * (NS + 1), crisp ? 0.17f : 0.025f, US_MAT_EARTH);
-		hpoly(c, poly, NS + 1, crisp ? 0.24f : 0.2f, US_MAT_EARTH);
+		hpoly(c, poly, NS + 1, crisp ? 0.24f : 0.22f, US_MAT_EARTH);
 		hpoly(c, poly + 2 * (NS + 1), NS + 1, crisp ? 0.2f : 0.14f, US_MAT_EARTH);
+		/* roots spreading into the floor either side of the flare */
+		for (int sd = -1; sd <= 1; sd += 2) {
+			float rx0 = tx + sd * hw * 1.6f, rx1 = tx + sd * hw * (4.0f + 2.0f * hash1(k * 3u + sd + 7u));
+			hline(c, rx0, gy - 0.012f, rx1, soil_y(rx1 / A) + 0.001f, crisp ? 0.22f : 0.2f, US_MAT_EARTH);
+		}
+		if (!crisp) /* bark: broken, wandering furrows */
+			for (int f = -1; f <= 1; f++)
+				for (int q = (f & 1); q < NS; q += 2) {
+					float u0 = (float)q / NS;
+					float o = f * hw * 0.45f * (0.6f + 0.4f * u0);
+					float wg = 0.0012f * us_noise2(q * 1.7f, f * 3.0f + k);
+					wu_line(c, mid[2 * q] + o + wg, mid[2 * q + 1], mid[2 * q + 2] + o - wg, mid[2 * q + 3], 0.11f, US_MAT_EARTH);
+				}
+		/* ivy: a wandering stem up the trunk with small leaves either side */
+		{
+			float qx = 0, qy = 0;
+			float lv = us_sat((crisp ? 0.32f : 0.3f) * (0.8f + 0.35f * st->fl_s));
+			for (int q = 0; q <= 16; q++) {
+				float u = q / 16.0f, y = gy - u * (gy + 0.01f) * 0.75f;
+				int qi = (int)((y + 0.01f) / (gy + 0.01f) * NS);
+				qi = qi < 0 ? 0 : qi > NS ? NS : qi;
+				float x = mid[2 * qi] + sinf(u * 9.0f + k) * hw * 0.8f;
+				if (q > 0)
+					hline(c, qx, qy, x, y, lv * 0.7f, cm);
+				if ((q & 1) && !crisp) {
+					float sd = (q & 2) ? 1.0f : -1.0f, sw = gust_at(st, x) * 0.02f;
+					wu_line(c, x, y, x + sd * 0.004f + sw, y - 0.002f, lv, cm);
+					wu_line(c, x + sd * 0.004f + sw, y - 0.002f, x + sd * 0.0015f, y - 0.004f, lv, cm);
+				} else if (crisp && (q & 3) == 0)
+					put_max(c, (int)((x + 0.003f) * c->s), (int)(y * c->s), lv, cm);
+				qx = x, qy = y;
+			}
+		}
+	}
+	/* the canopy: the leafy underside of the wood's crowns along the top of the frame, swaying in the gust */
+	{
+		int nl = 14 + (int)(6.0f * dens);
+		float fillv = crisp ? 0.1f : 0.03f, rimv = us_sat((crisp ? 0.2f : 0.3f) * (0.8f + 0.35f * st->fl_s));
+		for (int i = 0; i < nl; i++) {
+			float u = (i + 0.5f * hash1(i * 13u + 2u)) / (nl - 1);
+			float r = (0.035f + 0.03f * hash1(i * 7u + 3u)) * (1.0f - 0.3f * winter);
+			float cx = u * A + gust_at(st, u * A) * 0.06f, cy = -0.012f + 0.03f * hash1(i * 19u + 5u);
+			fill_disc(c, cx, cy, r, fillv, cm);
+			enum { NS = 11 };
+			float pl[2 * NS];
+			float flick = 0.1f * st->sh;
+			for (int q = 0; q < NS; q++) { /* the lower rim, scalloped into leaves */
+				float an = US_PI * (0.08f + 0.84f * q / (NS - 1));
+				float rk = r * (1.0f + ((q & 1) ? 0.07f + flick * sinf(st->t * 8.0f + q + i) : -0.03f));
+				pl[2 * q] = cx + cosf(an) * rk, pl[2 * q + 1] = cy + sinf(an) * rk;
+			}
+			hpoly(c, pl, NS, rimv, cm);
+		}
 	}
 	/* understorey shrubs: rounded leafy masses, dark with a scalloped lit crown */
 	int n = 5 + (int)(8.0f * dens);
