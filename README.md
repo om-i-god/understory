@@ -16,7 +16,7 @@ settle. Nothing ever freezes: in silence the world keeps breathing.
 |---|---|---|---|---|
 | Meadow | every stem bows together, flower heads swell | flowers twitch and burst pollen, the dandelion lets its seeds go | dew glints on the grass tips | opens the flowers, brightens the meadow |
 | Wind | a gust wave rolls across the field, the tree shudders | seeds and petals tear off, birds startle out of the grass | sparkle on the grass tips | sets the wind and burns off the cloud shadows |
-| River | light surges down the current, a trout may leap | splashes and rings, the ducks startle | sun glitter on the ripples | brightens the water; quiet leaves it dark and glassy |
+| River | a current front rolls down the reach and the willows, reeds and ferns lean with it; a trout may leap | the leaves flutter and drops ring the margins, a trout rises, the ducks startle | sun glitter on the ripples | brightens the water; quiet leaves it dark and glassy |
 | Rain | a sheet of heavy rain sweeps the field, the puddles ring | spray crowns all over the meadow, the crow flaps, the frog leaps | the drizzle glints, drips fall from the wire | lightens and weighs down the sky, heavier rain |
 | Storm Front | the cloud decks drop and heave, the rain gusts | lightning inside the clouds; built-up storms fork to the ground | rain glints and splashes | gathers and lowers the clouds; quiet breaks them up |
 | Pond | a lily pad dips, a ring and a sweep of light cross the pond | the frog leaps with a splash, a dragonfly darts | sun glints, a water strider strokes | light on the water; quiet leaves it glassy |
