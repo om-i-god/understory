@@ -1,21 +1,25 @@
-/* Understory scene: Snowfall — a winter fir forest at blue hour / night, a cabin in a clearing.
+/* Understory scene: Snowfall — a winter forest clearing at blue hour / night, under the moon.
  *
- * Four stands of firs recede into mist behind a snowy clearing; a log cabin with lit windows is the warm
- * focal point, its light pooling on the snow; the moon glows through thin snow cloud; two big laden firs
- * frame the view (a snowy owl sits on the left one), a lone fir stands in the clearing, now and then a deer
- * wanders across leaving tracks that slowly fill in. Snow falls in three depths: fine far flakes (behind
- * the forest edge), mid flakes, and big soft near ones.
+ * Four stands of firs recede into mist behind a snowy clearing; in front of them stand tall Scots pines (bare
+ * trunks, flat snow-topped crowns) and young spruce thickets along the clearing's edge (a dense knot on the
+ * left third, where the moonlight breaks through onto the snow) and in a copse round the lone fir; laden
+ * shrubs (dwarf spruce, juniper, willow scrub) poke through the snow from the far edge to the foreground. Two
+ * big laden firs frame the view (a snowy owl sits on the left one), now and then a deer wanders across leaving
+ * tracks that slowly fill in. Snow falls in three depths: fine far flakes, mid flakes, and big soft near ones.
  * Every fir is drawn the same way: tiers of sloping boughs, each carrying its own load of snow on its upper
  * surface (bright, lumpy caps over dark boughs), filled as anti-aliased scanline spans that occlude (set,
- * not max), so nearer layers hide farther ones. Sky, mist and the snow field are smooth tone grids.
- * Audio: kick -> every near bough is knocked down and twangs back, and laden boughs shed their snow (a
- *        clump drops, bursts into powder, the bough springs up and slowly reloads as it snows);
- *        snare -> a gust bends the trees downwind and lets them whip back, whirls a flurry of powder across
- *        the clearing and slants the falling snow (a strong crack can send the owl off); hats -> flakes,
- *        snow crystals and the bough snow glint as they catch the light; loudness -> heavier snowfall, the
- *        window and its pool of light glow brighter, warmer and wider, the sky lifts; swell -> snowfall;
- *        lowmid -> the hearth (window warmth); bands -> the far mist lights along the valley; width -> the
- *        wind spreads the fall; high/air -> sparkle.
+ * not max), so nearer layers hide farther ones. Shrubs and pine crowns are dark needle tufts under snow caps
+ * (Ink: the caps are the lit rim). Sky, mist and the snow field are smooth tone grids.
+ * Audio (flowing: drums feed the core flow springs, nothing jumps on a hit):
+ *        gust (kick + low end) -> every tree, shrub and grass clump leans in a gust front that rolls across
+ *        the forest, the snow is driven harder and slants downwind, spindrift streams off the boughs and the
+ *        snow, and the moonlight breaks through brighter; ripple (snare + mids) -> a sideways shiver through
+ *        the boughs and grass; shimmer (hats + air) -> how many flakes, crystals, bough-snow sparks and frosted
+ *        seed heads catch the light (each eases in and out); flow / loudness -> how heavily it snows, how fast
+ *        and swirling the fall, a steady breeze through the trees, the moonlit glade wider and brighter;
+ *        lowmid -> the glade; bands -> the far mist lights along the valley; width -> the wind spreads the fall.
+ *        Hits only let things go: a kick drops a laden bough's snow (it springs back up and slowly reloads), a
+ *        snare whirls a flurry of powder across the clearing (a strong crack can send the owl off).
  * World: season (winter = deep snow, heavy boughs, thick fall), daylight (night -> moon; blue hour; pale
  *        day), wind (slant + sway), moisture + storm_charge (heavier fall), calm (the deer comes more often);
  *        writes moisture (snow).
@@ -24,11 +28,12 @@
  *        waving while it digs, then it backs out and shakes; a snare while it trots freezes it, ears up);
  *        snowshoe hares (white in winter, brown otherwise) sit and nibble, hop on the kick, sit bolt upright on
  *        the snare and bolt from a pouncing fox; bullfinches on the frame firs' boughs hop and flick their
- *        wings on the kick (flit off when their bough sheds; open their wings in the snare's gust; a big crack
- *        can flush them; fluffed and roosting at night; more with the shared flock); frosted grass pokes
- *        through the snow in the foreground, bending in the gust, its seed heads glinting with the hats.
- * Silence: snow keeps falling, mist drifts, smoke curls, the window flickers, the owl blinks and turns its
- *        head, the deer browses, crystals twinkle, the fox listens and pounces, hares nibble and hop.
+ *        wings on the kick (flit off when their bough sheds; hold their wings half open in the ripple; a big
+ *        crack can flush them; fluffed and roosting at night; more with the shared flock); frosted grass pokes
+ *        through the snow in the foreground, bending in the gust front, its seed heads glinting in the shimmer.
+ * Silence: snow keeps falling, mist drifts, a breath of breeze moves the trees, the moonlight wanders with the
+ *        cloud, the owl blinks and turns its head, the deer browses, crystals twinkle, the fox listens and
+ *        pounces, hares nibble and hop.
  */
 #include "../core/us_scene.h"
 #include "../core/us_math.h"
@@ -39,8 +44,8 @@
 #define NLAYER 4        /* far stands */
 #define MAX_TREES 230   /* far stands + the dynamic trees */
 #define MAX_FAR 760
-#define MAX_MID 300
-#define MAX_NEAR 64
+#define MAX_MID 480
+#define MAX_NEAR 96
 #define MAX_PART 1200
 #define MAX_CRYS 320
 #define MAX_PRINT 120
@@ -56,7 +61,7 @@
 #define HORIZ 0.664f
 #define MAX_HARE 3
 #define MAX_BIRD 6
-#define MAX_GRASS 7
+#define MAX_GRASS 18
 
 typedef struct {
 	float x;            /* fraction of width */
@@ -67,7 +72,7 @@ typedef struct {
 } fir_t;
 
 typedef struct {
-	float x, y, vy, ph, r, a, gl, v; /* x fraction of width */
+	float x, y, vy, ph, r, a, gl, gt, v; /* x fraction of width; gl glint (eases toward gt, which decays) */
 } flake_t;
 
 typedef struct {
@@ -76,7 +81,7 @@ typedef struct {
 } part_t;
 
 typedef struct {
-	float x, y, gl, m; /* x fraction */
+	float x, y, gl, gt, m; /* x fraction */
 } crys_t;
 
 typedef struct {
@@ -100,7 +105,7 @@ typedef struct {
 typedef struct {
 	int tree, k, sd, state; /* state: 0 perched, 1 flying to a perch, 2 flying away, 3 away */
 	float u;                /* position along the bough */
-	float x, y, fx0, fy0, t, dur, hop, wing, flap, look, cool, away;
+	float x, y, fx0, fy0, t, dur, hop, wing, wt, flap, look, cool, away; /* wt: where the wing is easing to */
 } bird_t;
 
 /* a clump of frosted grass poking through the snow in the foreground */
@@ -108,6 +113,22 @@ typedef struct {
 	float x, y, h, lean, ph;
 	int n;
 } grass_t;
+
+/* a snow-laden shrub poking through the snow (juniper, dwarf spruce, willow scrub) */
+typedef struct {
+	float x, y, R, ph; /* x fraction of width, ground y, size */
+	int kind, rank;    /* kind 0 juniper mound, 1 willow scrub (twigs over the mound); rank thins by density */
+} shrub_t;
+
+/* a Scots pine among the far stands: a tall bare trunk and flat, snow-topped crown clumps */
+typedef struct {
+	float x, base, h, ph;
+	int rank;
+} pine_t;
+
+#define MAX_SHRUB 56
+#define MAX_PINE 9
+#define MAX_THICK 26
 
 typedef struct {
 	us_rng rng;
@@ -120,18 +141,24 @@ typedef struct {
 	int pti;
 	crys_t cr[MAX_CRYS];
 	/* glints on the bough snow (hats): tree, tier, side, position along the bough, life */
-	struct { int t, k, sd; float u, gl; } cg[MAX_CG];
+	struct { int t, k, sd; float u, gl, gt; } cg[MAX_CG];
 	int cgi;
 	print_t pr[MAX_PRINT];
 	int pri;
 	drift_t dr[MAX_DRIFT];
-	float cab_x; /* fraction */
+	/* lush: young spruce thickets along the clearing's edge and round the lone fir, shrubs, Scots pines */
+	int th0, nth;      /* the thicket's young firs: tr[th0 .. th0 + nth) */
+	shrub_t sh[MAX_SHRUB];
+	int nsh;
+	pine_t pn[MAX_PINE];
 	/* envelopes */
-	float lvl, swl, lm, hi, wid, kd, kdv, gs, gsv, bandv[US_NBANDS];
-	float gust, gust_dir, kick_cool, snare_cool, hat_cool;
+	float lvl, swl, lm, hi, wid, bandv[US_NBANDS];
+	float gust_dir, kick_cool, snare_cool, hat_cool;
 	float T, mistT, cloudT;
-	float snow; /* snowfall rate 0..1 (smoothed) */
-	float warm; /* window warmth (smoothed) */
+	float snow;  /* snowfall rate 0..1 (smoothed) */
+	float glade; /* moonlight breaking through onto the clearing (loudness + lowmid, smoothed) */
+	/* this frame's flow: gust lean (rolls across as a front), the ripple's flutter, glint level, music clock */
+	float bow, rat, shim, drift, ft, breeze, drift_acc; /* breeze: the flow's steady sway, a slow wave across the forest */
 	/* deer */
 	int deer_on, deer_stag;
 	float deer_x, deer_y, deer_dir, deer_ph, deer_t, deer_head, deer_head_to, next_deer, deer_step;
@@ -148,6 +175,7 @@ typedef struct {
 	bird_t bd[MAX_BIRD];
 	float fir_sway[2]; /* this frame's sway of the two frame firs (the birds ride it) */
 	grass_t gr[MAX_GRASS];
+	int ngr;
 	float frost_gl;
 	/* scratch */
 	float sky[SGW * SGH];
@@ -155,6 +183,19 @@ typedef struct {
 	float topS[MAXCOL];
 	float H[GGH + 1][GGW + 1], H_aspect; /* the snow surface height field, cached per aspect */
 } st_t;
+
+/* the gust lean at x (normalized): a front that rolls across the forest with the music clock, so the trees,
+ * shrubs and grass bow in a travelling wave rather than all at once */
+static inline float gust_at(const st_t *s, float x)
+{
+	return s->bow * (0.55f + 0.45f * sinf(x * 5.0f - s->drift * 4.0f)) + s->breeze * sinf(x * 3.0f - s->drift * 2.2f);
+}
+
+/* the ripple's flutter at x: a quicker shiver through the boughs, also travelling */
+static inline float rat_at(const st_t *s, float x)
+{
+	return s->rat * sinf(s->ft * 3.6f - x * 7.0f);
+}
 
 /* ------------------------------------------------------------------ raster helpers */
 
@@ -376,11 +417,6 @@ static void tone(us_canvas *c, const float *g, int K, int gw, int gh, const uint
 			}
 		}
 	}
-}
-
-static void line_(us_canvas *c, float ax, float ay, float bx, float by, float w, float v, uint8_t m)
-{
-	us_line(c, ax, ay, bx, by, c->crisp ? (w > 0.0045f ? w : 0.0045f) : w, v, m);
 }
 
 /* ------------------------------------------------------------------ firs */
@@ -615,7 +651,6 @@ static void *create(uint32_t seed)
 		return NULL;
 	us_rng *r = &s->rng;
 	us_rng_seed(r, seed ^ 0x736e6f77u);
-	s->cab_x = us_randr(r, 0.27f, 0.33f);
 	/* far stands: four receding layers, smaller and hazier with distance */
 	static const int cnt[NLAYER] = {64, 50, 36, 26};
 	static const float base[NLAYER] = {0.585f, 0.612f, 0.64f, 0.672f};
@@ -624,8 +659,6 @@ static void *create(uint32_t seed)
 	for (int L = 0; L < NLAYER; L++)
 		for (int i = 0; i < cnt[L] && n < MAX_TREES - 3; i++) {
 			float x = (i + us_randr(r, 0.0f, 1.0f)) / cnt[L] * 1.08f - 0.04f;
-			if (L == 3 && fabsf(x - (s->cab_x + 0.06f)) < 0.03f && us_rand(r) < 0.6f)
-				continue;
 			float stand = 0.5f + 0.5f * us_noise2(x * 5.0f + L * 7.1f, 3.3f);
 			float h = us_lerp(h0[L], h1[L], 0.35f * us_rand(r) + 0.65f * stand);
 			fir_t *f = &s->tr[n++];
@@ -641,6 +674,88 @@ static void *create(uint32_t seed)
 	s->nearR = n;
 	fir_init(s, &s->tr[n++], 0.985f, 1.1f, 0.86f, 0.18f, 11, 5);
 	s->ntr = n;
+	/* lush (its own stream, so the forest above is laid out as before) */
+	{
+		us_rng lr;
+		us_rng_seed(&lr, seed ^ 0x6c757368u);
+		r = &lr;
+		/* young spruce thickets: a dense knot on the left third of the clearing's far edge (the focal stand,
+		 * where the moonlight falls), a scatter along the rest of the edge, and a copse round the lone fir */
+		s->th0 = n;
+		for (int i = 0; i < MAX_THICK && n < MAX_TREES; i++) {
+			float x, base, h;
+			if (i < 11) { /* the focal knot */
+				x = us_randr(r, 0.2f, 0.42f);
+				base = us_randr(r, 0.676f, 0.712f);
+				h = us_randr(r, 0.07f, 0.15f) * (0.8f + 3.0f * (base - 0.676f));
+			} else if (i < 20) { /* along the edge */
+				x = (i - 11 + us_randr(r, 0.1f, 0.9f)) / 9.0f * 0.95f + 0.025f;
+				if (x > 0.2f && x < 0.42f)
+					x += 0.25f;
+				base = us_randr(r, 0.672f, 0.69f);
+				h = us_randr(r, 0.05f, 0.1f);
+			} else { /* the copse round the lone fir */
+				float sd = (i & 1) ? 1.0f : -1.0f;
+				x = s->tr[s->lone].x + sd * us_randr(r, 0.035f, 0.075f);
+				base = us_randr(r, 0.765f, 0.8f);
+				h = us_randr(r, 0.1f, 0.2f);
+			}
+			fir_init(s, &s->tr[n], x, base, h, h * us_randr(r, 0.24f, 0.32f), h > 0.11f ? 8 : 6, 6);
+			s->tr[n].dyn = (i * 7) % MAX_THICK; /* thinning rank (spread, so every group thins evenly) */
+			n++;
+		}
+		s->nth = n - s->th0;
+		s->ntr = n;
+		qsort(&s->tr[s->th0], s->nth, sizeof(fir_t), cmp_base);
+		/* shrubs through the snow: tiny ones along the edge, clumps out in the clearing, big ones up front */
+		int k = 0;
+		for (int i = 0; i < 22 && k < MAX_SHRUB; i++, k++) {
+			shrub_t *b = &s->sh[k];
+			b->x = us_rand(r);
+			if (i < 6)
+				b->x = us_randr(r, 0.18f, 0.45f);
+			b->y = us_randr(r, 0.676f, 0.7f);
+			b->R = us_randr(r, 0.007f, 0.014f);
+		}
+		for (int i = 0; i < 20 && k < MAX_SHRUB; i++, k++) {
+			shrub_t *b = &s->sh[k];
+			float z = us_rand(r);
+			b->x = us_randr(r, 0.06f, 0.94f);
+			b->y = us_lerp(0.72f, 0.88f, z);
+			b->R = us_randr(r, 0.012f, 0.022f) * (0.7f + 1.4f * z);
+		}
+		for (int i = 0; i < 12 && k < MAX_SHRUB; i++, k++) {
+			shrub_t *b = &s->sh[k];
+			b->x = (i + us_randr(r, 0.1f, 0.9f)) / 12.0f * 0.84f + 0.08f;
+			b->y = us_randr(r, 0.93f, 1.0f);
+			b->R = us_randr(r, 0.03f, 0.055f);
+		}
+		s->nsh = k;
+		for (int i = 0; i < k; i++) {
+			s->sh[i].ph = us_rand(r) * US_TAU;
+			s->sh[i].kind = us_rand(r) < 0.35f;
+			s->sh[i].rank = (int)(us_rand(r) * 100.0f);
+		}
+		/* sort by ground y, far to near */
+		for (int i = 1; i < k; i++) {
+			shrub_t t = s->sh[i];
+			int j = i - 1;
+			while (j >= 0 && s->sh[j].y > t.y) {
+				s->sh[j + 1] = s->sh[j];
+				j--;
+			}
+			s->sh[j + 1] = t;
+		}
+		for (int i = 0; i < MAX_PINE; i++) {
+			pine_t *pp = &s->pn[i];
+			pp->x = (i + us_randr(r, 0.15f, 0.85f)) / MAX_PINE * 1.04f - 0.02f;
+			pp->base = us_randr(r, 0.655f, 0.672f);
+			pp->h = us_randr(r, 0.17f, 0.26f);
+			pp->ph = us_rand(r) * US_TAU;
+			pp->rank = (i * 5) % MAX_PINE;
+		}
+		r = &s->rng;
+	}
 	for (int i = 0; i < MAX_FAR; i++)
 		new_flake(r, &s->ff[i], 0, 1);
 	for (int i = 0; i < MAX_MID; i++)
@@ -690,7 +805,7 @@ static void *create(uint32_t seed)
 	}
 	for (int i = 0; i < MAX_GRASS; i++) {
 		grass_t *g = &s->gr[i];
-		g->x = us_randr(r, 0.13f, 0.87f);
+		g->x = us_randr(r, 0.04f, 0.96f);
 		g->y = us_randr(r, 0.935f, 0.995f);
 		g->h = us_randr(r, 0.035f, 0.07f) * (0.7f + 0.6f * (g->y - 0.93f) / 0.07f);
 		g->lean = us_randr(r, -0.25f, 0.25f);
@@ -724,7 +839,7 @@ static void shed(st_t *s, fir_t *f, int k, int sd, float A, float amt)
 	float scale = f->h; /* bigger trees, bigger clumps */
 	float floor_y = f->layer == 4 ? f->base + 0.004f : 1.1f; /* the lone fir's snow lands at its foot */
 	int first = s->pti;
-	int nc = (int)(22 + 40 * load * amt);
+	int nc = (int)(14 + 24 * load * amt);
 	for (int i = 0; i < nc; i++) {
 		part_t *p = spawn(s);
 		float u = us_rand(r);
@@ -747,11 +862,11 @@ static void shed(st_t *s, fir_t *f, int k, int sd, float A, float amt)
 		p->vy = us_randr(r, 0.01f, 0.05f);
 		p->r = us_randr(r, 0.035f, 0.065f) * (0.5f + 0.7f * scale);
 		p->v = us_randr(r, 0.3f, 0.42f) * (0.6f + 0.4f * load);
-		p->max = p->life = us_randr(r, 0.22f, 0.38f);
+		p->max = p->life = us_randr(r, 0.4f, 0.65f);
 		p->drag = 3.0f;
 		p->kind = 3;
 	}
-	int np = (int)(30 + 40 * load * amt);
+	int np = (int)(18 + 24 * load * amt);
 	for (int i = 0; i < np; i++) {
 		part_t *p = spawn(s);
 		float a = us_rand(r) * US_TAU, sp = us_randr(r, 0.02f, 0.12f) * (0.5f + 0.5f * scale);
@@ -775,7 +890,7 @@ static void flurry(st_t *s, float A, float amt, float dir)
 	us_rng *r = &s->rng;
 	float cx = us_randr(r, 0.2f, 0.8f) * A, cy = us_randr(r, 0.70f, 0.9f);
 	float rad = us_randr(r, 0.06f, 0.12f);
-	int n = (int)(130 + 220 * amt);
+	int n = (int)(60 + 110 * amt);
 	float U = dir * us_randr(r, 0.5f, 0.8f);
 	for (int i = 0; i < 6; i++) { /* the gust's veil of blown powder */
 		part_t *p = spawn(s);
@@ -785,7 +900,7 @@ static void flurry(st_t *s, float A, float amt, float dir)
 		p->vy = -0.02f;
 		p->r = us_randr(r, 0.03f, 0.055f);
 		p->v = us_randr(r, 0.22f, 0.32f) * (0.6f + 0.6f * amt);
-		p->max = p->life = us_randr(r, 0.25f, 0.45f);
+		p->max = p->life = us_randr(r, 0.5f, 0.8f);
 		p->drag = 0.8f;
 		p->kind = 3;
 	}
@@ -799,7 +914,7 @@ static void flurry(st_t *s, float A, float amt, float dir)
 		p->vy = sw * (p->x - cx) * 0.35f - us_randr(r, 0.0f, 0.1f);
 		p->r = us_randr(r, 0.0015f, 0.004f);
 		p->v = us_randr(r, 0.55f, 0.95f);
-		p->max = p->life = us_randr(r, 0.3f, 0.6f);
+		p->max = p->life = us_randr(r, 0.5f, 0.9f);
 		p->drag = 1.2f;
 		p->kind = 2;
 	}
@@ -830,12 +945,13 @@ static void parts_step_draw(st_t *s, us_canvas *c, float dt, float A, float wind
 				p->life = 0.12f;
 		}
 		float f = us_sat(p->life / p->max);
-		float fade = f < 0.4f ? f / 0.4f : 1.0f;
+		float fin = us_sat((p->max - p->life) / 0.12f); /* everything eases in: nothing pops into view */
+		float fade = (f < 0.4f ? f / 0.4f : 1.0f) * fin;
 		float rr = p->r;
 		float v = p->v * fade;
-		if (p->kind == 3) { /* soft cloud: swells as it fades */
+		if (p->kind == 3) { /* soft cloud: swells in, then fades */
 			float sw = rr * (0.35f + 1.3f * sqrtf(1.0f - f));
-			float vv = p->v * f * f;
+			float vv = p->v * f * f * us_sat((p->max - p->life) / 0.18f);
 			if (c->crisp)
 				us_disc(c, p->x, p->y, sw * 0.75f, vv * 1.6f, US_MAT_WATER);
 			else {
@@ -849,149 +965,6 @@ static void parts_step_draw(st_t *s, us_canvas *c, float dt, float A, float wind
 			us_disc(c, p->x, p->y, rr > 0.004f ? rr : 0.0025f, v, p->kind == 0 ? US_MAT_ACCENT : US_MAT_WATER);
 		else
 			us_disc(c, p->x, p->y, rr, v, p->kind == 1 && v < 0.35f ? US_MAT_WATER : US_MAT_ACCENT);
-	}
-}
-
-/* ------------------------------------------------------------------ cabin */
-
-static void cabin(st_t *s, const us_ctx *ctx, us_canvas *c, float gy, float warm, float day, float snowk)
-{
-	float A = ctx->aspect, cx = s->cab_x * A, u = 0.125f;
-	int cr = ctx->crisp;
-	float wallv = cr ? 0.22f : 0.12f, logv = cr ? 0.4f : 0.2f, darkv = cr ? 0.0f : 0.035f;
-	float snv = (cr ? 0.75f : 0.7f) * (0.85f + 0.15f * day);
-	float L = cx - 0.5f * u, R = cx + 0.5f * u, top = gy - 0.4f * u, ridge = top - 0.36f * u;
-	float eL = cx - 0.64f * u, eR = cx + 0.64f * u, ey = top + 0.03f * u;
-	/* chimney behind the right slope */
-	float chx = cx + 0.27f * u, chw = 0.055f * u;
-	{
-		float p[8] = {chx - chw, ridge + 0.06f * u, chx + chw, ridge + 0.06f * u, chx + chw, top, chx - chw, top};
-		poly_set(c, p, 4, logv * 0.9f, US_MAT_EARTH);
-		float sc[8] = {chx - chw * 1.35f, ridge + 0.065f * u, chx + chw * 1.35f, ridge + 0.065f * u, chx + chw * 1.1f,
-			       ridge + 0.03f * u, chx - chw * 1.1f, ridge + 0.03f * u};
-		poly_set(c, sc, 4, snv * 0.9f, US_MAT_ACCENT);
-	}
-	/* walls (log front with a gable) */
-	{
-		float p[10] = {L, gy + 0.01f, L, top, cx, ridge + 0.05f * u, R, top, R, gy + 0.01f};
-		poly_set(c, p, 5, wallv, US_MAT_EARTH);
-	}
-	/* log courses */
-	for (int k = 1; k < 7; k++) {
-		float y = gy - 0.4f * u * k / 7.0f;
-		if (cr)
-			us_line(c, L, y, R, y, 0.003f, logv, US_MAT_EARTH);
-		else
-			us_line(c, L, y, R, y, 0.0011f, logv, US_MAT_EARTH);
-	}
-	/* log ends at the corners */
-	for (int k = 0; k < 7 && !cr; k++) {
-		float y = gy - 0.4f * u * (k + 0.5f) / 7.0f;
-		us_disc(c, L - 0.004f, y, 0.0026f, logv * 1.1f, US_MAT_EARTH);
-		us_disc(c, R + 0.004f, y, 0.0026f, logv * 1.1f, US_MAT_EARTH);
-	}
-	/* roof: dark eaves, then a deep snow blanket along both slopes, overhanging at the eaves */
-	{
-		float rf[12] = {eL, ey, cx, ridge, eR, ey, eR, ey + 0.035f * u, cx, ridge + 0.07f * u, eL, ey + 0.035f * u};
-		poly_set(c, rf, 6, darkv + (cr ? 0.12f : 0.03f), US_MAT_EARTH);
-		float th = (0.05f + 0.09f * snowk) * u;
-		float sn[2 * 12];
-		int n = 0;
-		/* upper edge: rounded crest */
-		sn[n++] = eL - 0.02f * u; sn[n++] = ey - th * 0.2f + 0.012f * u;
-		sn[n++] = eL + 0.01f * u; sn[n++] = ey - th * 0.95f;
-		sn[n++] = cx - 0.02f * u; sn[n++] = ridge - th;
-		sn[n++] = cx + 0.02f * u; sn[n++] = ridge - th;
-		sn[n++] = eR - 0.01f * u; sn[n++] = ey - th * 0.95f;
-		sn[n++] = eR + 0.02f * u; sn[n++] = ey - th * 0.2f + 0.012f * u;
-		/* lower edge: the roofline, with the overhang curling down at the eaves */
-		sn[n++] = eR + 0.005f * u; sn[n++] = ey + 0.02f * u;
-		sn[n++] = eR - 0.04f * u; sn[n++] = ey - 0.005f * u;
-		sn[n++] = cx; sn[n++] = ridge + 0.005f * u;
-		sn[n++] = eL + 0.04f * u; sn[n++] = ey - 0.005f * u;
-		sn[n++] = eL - 0.005f * u; sn[n++] = ey + 0.02f * u;
-		poly_set(c, sn, n / 2, snv, US_MAT_ACCENT);
-		/* icicles under the eaves */
-		for (int k = 0; k < 9 && !cr; k++) {
-			float t = (k + 0.5f) / 9.0f;
-			float x = us_lerp(eL + 0.01f * u, cx - 0.06f * u, t);
-			float y = us_lerp(ey + 0.03f * u, ridge + 0.08f * u, t);
-			float len = (0.012f + 0.02f * fabsf(sinf(k * 2.7f))) * u * 3.0f;
-			us_line(c, x, y, x, y + len, 0.0009f, 0.35f, US_MAT_WATER);
-			float x2 = 2.0f * cx - x;
-			us_line(c, x2, y, x2, y + len * 0.8f, 0.0009f, 0.35f, US_MAT_WATER);
-		}
-	}
-	/* windows: warm, flickering with the hearth */
-	float flick = 0.88f + 0.12f * us_noise2((float)ctx->t * 2.3f, 7.7f) + 0.06f * us_noise2((float)ctx->t * 7.1f, 1.3f);
-	float wv = us_sat((0.72f + 0.28f * warm) * flick * (1.0f - 0.45f * us_smooth(0.35f, 0.85f, day)));
-	float wx = cx - 0.2f * u, wy = gy - 0.21f * u, ww = 0.085f * u, wh = 0.075f * u;
-	/* warm spill on the logs around the window */
-	if (!cr)
-		us_disc(c, wx, wy, 0.17f * u, wv * 0.14f, US_MAT_LIGHT);
-	{
-		float p[8] = {wx - ww, wy - wh, wx + ww, wy - wh, wx + ww, wy + wh, wx - ww, wy + wh};
-		poly_set(c, p, 4, wv, US_MAT_LIGHT);
-		/* mullions */
-		float mv = cr ? 0.25f : 0.1f;
-		line_(c, wx, wy - wh, wx, wy + wh, 0.0012f, 0.0f, US_MAT_EARTH);
-		{
-			float m1[8] = {wx - 0.006f * u, wy - wh, wx + 0.006f * u, wy - wh, wx + 0.006f * u, wy + wh, wx - 0.006f * u, wy + wh};
-			float m2[8] = {wx - ww, wy - 0.006f * u, wx + ww, wy - 0.006f * u, wx + ww, wy + 0.006f * u, wx - ww, wy + 0.006f * u};
-			if (!cr) {
-				poly_set(c, m1, 4, mv, US_MAT_EARTH);
-				poly_set(c, m2, 4, mv, US_MAT_EARTH);
-			}
-		}
-		/* snow on the sill */
-		float sl[8] = {wx - ww * 1.25f, wy + wh, wx + ww * 1.25f, wy + wh, wx + ww * 1.15f, wy + wh + 0.025f * u, wx - ww * 1.15f,
-			       wy + wh + 0.025f * u};
-		poly_set(c, sl, 4, snv * 0.95f, US_MAT_ACCENT);
-	}
-	/* gable window: a small round glow */
-	{
-		float gx = cx, gyy = ridge + 0.17f * u;
-		ellipse_set(c, gx, gyy, 0.045f * u, 0.045f * u, 0.0f, wv * 0.85f, US_MAT_LIGHT);
-	}
-	/* door: dark planks, a warm crack of light */
-	{
-		float dx = cx + 0.2f * u, dw = 0.07f * u, dh = 0.25f * u;
-		float p[8] = {dx - dw, gy + 0.01f, dx - dw, gy - dh, dx + dw, gy - dh, dx + dw, gy + 0.01f};
-		poly_set(c, p, 4, cr ? 0.12f : 0.06f, US_MAT_EARTH);
-		line_(c, dx + dw * 0.75f, gy - dh * 0.95f, dx + dw * 0.75f, gy, 0.0012f, wv * 0.7f, US_MAT_LIGHT);
-	}
-	/* snow drifted against the walls */
-	{
-		float p[2 * 9];
-		for (int i = 0; i < 9; i++) {
-			float t = i / 8.0f;
-			p[2 * i] = us_lerp(L - 0.05f * u, R + 0.05f * u, t);
-			p[2 * i + 1] = gy - (0.035f + 0.02f * sinf(t * 9.0f + 1.0f)) * u * (0.5f + snowk) * sinf(US_PI * t) + 0.002f;
-		}
-		float q[2 * 11];
-		memcpy(q, p, sizeof(p));
-		q[18] = R + 0.05f * u;
-		q[19] = gy + 0.012f;
-		q[20] = L - 0.05f * u;
-		q[21] = gy + 0.012f;
-		poly_set(c, q, 11, (cr ? 0.42f : 0.3f), US_MAT_WATER);
-	}
-	/* smoke: soft puffs rising from the chimney, leaning downwind and curling */
-	{
-		float sx = chx, sy = ridge + 0.03f * u;
-		float lean = 0.15f + 0.6f * ctx->w->wind;
-		float tt = (float)ctx->t;
-		for (int k = 0; k < 16; k++) {
-			float ph = (k + fmodf(tt * 0.5f, 1.0f)) / 16.0f; /* puffs travel up the plume */
-			float y = sy - 0.17f * ph;
-			float x = sx + lean * 0.09f * ph * ph + 0.012f * ph * us_noise2(ph * 3.0f - tt * 0.3f, 4.0f);
-			float rr = 0.004f + 0.016f * ph;
-			float v = (0.2f + 0.08f * warm) * (1.0f - ph) * us_smooth(0.0f, 0.12f, ph);
-			if (cr)
-				us_disc(c, x, y, rr, v * 1.4f, US_MAT_WATER);
-			else
-				us_disc(c, x, y, rr, v * 0.55f, US_MAT_WATER);
-		}
 	}
 }
 
@@ -1708,8 +1681,8 @@ static void hares_step(st_t *s, const us_ctx *ctx, int nh)
 		h->alert_t -= dt;
 		h->up = us_approach(h->up, h->alert_t > 0.0f ? 1.0f : 0.0f, 0.07f, ctx->real_dt);
 		h->ear = us_approach(h->ear, 0.0f, 0.2f, dt);
-		if (us_rand(r) < dt * 0.4f || (a->hat_hit && us_rand(r) < 0.5f))
-			h->ear = 1.0f; /* an ear twitch (the hats catch its ear) */
+		if (us_rand(r) < dt * (0.4f + 2.0f * s->shim))
+			h->ear = 1.0f; /* an ear twitch (the shimmer catches its ear) */
 	}
 }
 
@@ -1835,8 +1808,10 @@ static void birds_step(st_t *s, const us_ctx *ctx, float snowk, int nb, float ni
 	for (int i = 0; i < MAX_BIRD; i++) {
 		bird_t *b = &s->bd[i];
 		b->cool -= rdt;
-		b->hop = us_approach(b->hop, 0.0f, 0.06f, rdt);
-		b->wing = us_approach(b->wing, 0.0f, 0.08f, rdt);
+		b->hop = us_approach(b->hop, 0.0f, 0.12f, rdt);
+		/* the wing eases toward its target: a flick on a kick, held half-open to keep balance in the ripple */
+		b->wt = us_approach(b->wt, 0.0f, 0.18f, rdt);
+		b->wing = us_approach(b->wing, us_sat(b->wt + 0.7f * us_sat((a->ripple - 0.06f) * 1.2f)), 0.07f, rdt);
 		if (b->state == 3) {
 			if (i >= nb)
 				continue;
@@ -1869,17 +1844,13 @@ static void birds_step(st_t *s, const us_ctx *ctx, float snowk, int nb, float ni
 			/* the kick: a hop and a flick of the wings (fewer at night, roosting) */
 			if (a->kick_hit && hopped < 2 && b->cool <= 0.0f && us_rand(r) < 0.6f - 0.25f * night) {
 				b->hop = 1.0f;
-				b->wing = 0.7f;
+				b->wt = 0.7f;
 				b->cool = 0.35f;
 				hopped++;
 				if (us_rand(r) < 0.12f) /* now and then it flits to another bough */
 					bird_fly(s, b, A, snowk, 0);
 			}
-			if (a->snare_hit) { /* the gust: it opens its wings and bobs to hold on */
-				b->wing = us_sat(b->wing + 0.6f + 0.4f * a->snare);
-				b->hop = us_sat(b->hop + 0.5f);
-			}
-			if (a->hat_hit && us_rand(r) < 0.35f)
+			if (us_rand(r) < rdt * (0.15f + 1.2f * s->shim)) /* it looks about, more often in the shimmer */
 				b->look = -b->look;
 			continue;
 		}
@@ -1955,12 +1926,15 @@ static void grass_draw(st_t *s, us_canvas *c, float A, float sway, float t)
 	for (int i = 0; i < MAX_GRASS; i++) {
 		grass_t *g = &s->gr[i];
 		float x0 = g->x * A, y0 = g->y;
+		if (i >= s->ngr)
+			continue;
+		float fl = 1.8f * gust_at(s, x0) + 0.9f * rat_at(s, x0); /* the gust front and the ripple's flutter */
 		for (int j = 0; j < g->n; j++) {
 			if (cr && (j & 1)) /* pixel: every blade is a whole pixel wide, so fewer of them */
 				continue;
 			float fj = (j + 0.5f) / g->n - 0.5f;
 			float hh = g->h * (0.6f + 0.4f * fabsf(sinf(j * 2.3f + g->ph)));
-			float a = g->lean + 0.9f * fj + sway * (0.8f + 0.4f * sinf(j * 1.7f)) + 0.04f * sinf(t * 1.1f + g->ph + j);
+			float a = g->lean + 0.9f * fj + (sway + fl) * (0.8f + 0.4f * sinf(j * 1.7f)) + 0.04f * sinf(t * 1.1f + g->ph + j);
 			float bx = x0 + fj * 0.012f, by = y0;
 			float mx = bx + sinf(a * 0.6f) * hh * 0.5f, my = by - cosf(a * 0.6f) * hh * 0.5f;
 			float tx = mx + sinf(a) * hh * 0.5f, ty = my - cosf(a) * hh * 0.5f;
@@ -1984,6 +1958,162 @@ static void grass_draw(st_t *s, us_canvas *c, float A, float sway, float t)
 	}
 }
 
+/* ------------------------------------------------------------------ lush: shrubs, pines, thickets */
+
+static inline float hsh(uint32_t h)
+{
+	h ^= h >> 15;
+	h *= 2246822519u;
+	h ^= h >> 13;
+	return (h & 0xffffff) / 16777216.0f;
+}
+
+/* a snow cap on a lobe: the crescent between the lobe's upper rim and the same rim pushed down by th */
+static void snow_cap(us_canvas *c, float cx, float cy, float rx, float ry, float th, float seed, float v, uint8_t m)
+{
+	enum { NC = 9 };
+	float p[2 * 2 * NC];
+	for (int k = 0; k < NC; k++) {
+		float an = US_PI * (1.08f + 0.84f * k / (NC - 1));
+		float wob = 1.0f + 0.06f * sinf(k * 2.7f + seed);
+		p[2 * k] = cx + cosf(an) * rx * wob;
+		p[2 * k + 1] = cy + sinf(an) * ry * wob;
+	}
+	for (int k = 0; k < NC; k++) {
+		float an = US_PI * (1.92f - 0.84f * k / (NC - 1));
+		float e = sinf(US_PI * (float)k / (NC - 1)); /* thickest in the middle, thin at the sides */
+		p[2 * (NC + k)] = cx + cosf(an) * rx * 0.97f;
+		p[2 * (NC + k) + 1] = cy + sinf(an) * ry + th * (0.25f + 0.75f * e);
+	}
+	poly_set(c, p, 2 * NC, v, m);
+}
+
+/* a tuft of needles: a dark mass whose upper edge is serrated into needle tips (they lean with lean), the
+ * underside smooth and flatter. Filled dark (it hides what is behind it); Ink adds a fine lit rim on the tips. */
+static void needles(us_canvas *c, float cx, float cy, float rx, float ry, float lean, int n, uint32_t h, float v, float rimv, uint8_t m)
+{
+	if (n > 12) n = 12;
+	float p[2 * 32], *top = p;
+	int k = 0;
+	for (int q = 0; q <= 2 * n; q++, k++) {
+		float a = US_PI * (1.0f + (float)q / (2 * n));
+		float rr = (q & 1) ? 1.0f + 0.12f * hsh(h + q) : 0.8f;
+		float up = -sinf(a); /* 0 at the sides, 1 at the top */
+		top[2 * k] = cx + cosf(a) * rx * rr + lean * rx * up * rr;
+		top[2 * k + 1] = cy + sinf(a) * ry * rr;
+	}
+	int nt = k;
+	for (int q = 1; q <= 5; q++, k++) {
+		float a = US_PI * q / 6.0f;
+		p[2 * k] = cx + cosf(a) * rx * 0.92f;
+		p[2 * k + 1] = cy + sinf(a) * ry * 0.45f;
+	}
+	poly_set(c, p, k, v, m);
+	if (rimv > 0.0f && !c->crisp)
+		us_polyline(c, top, nt, 0.0009f, rimv, m);
+}
+
+/* a shrub poking through the snow (dwarf spruce / juniper): overlapping needle tufts, taller in the middle,
+ * each carrying a cap of snow with the needle tips poking through; the bush leans in the gust front and
+ * shivers with the ripple. Willow scrub adds a fan of bare red twigs. */
+static void shrub_draw(st_t *s, us_canvas *c, const shrub_t *b, float A, float snowk, float wind, float v, float sv, float gv)
+{
+	int cr = c->crisp;
+	float x0 = b->x * A, gy = b->y, R = b->R;
+	uint32_t h = (uint32_t)(b->rank * 7919 + (int)(b->ph * 1000.0f)) * 2654435761u;
+	float lean = gust_at(s, x0) * 2.2f + 0.45f * rat_at(s, x0) + 0.08f * wind * sinf(s->ft * 0.8f + b->ph);
+	if (b->kind == 1) { /* willow: a fan of bare twigs above the mound */
+		int nt = 5;
+		for (int t = 0; t < nt; t++) {
+			float f = (t + 0.5f) / nt - 0.5f;
+			float th = R * (1.3f + 0.9f * hsh(h + 40 + t));
+			float ax = x0 + f * R * 1.4f, ay = gy - R * 0.3f;
+			float tx = ax + f * R * 1.1f + lean * th * 0.5f, ty = ay - th;
+			float mx = 0.5f * (ax + tx) + f * R * 0.2f, my = 0.5f * (ay + ty);
+			seg_set(c, ax, ay, mx, my, R * 0.05f, R * 0.035f, cr ? 0.3f : 0.12f, US_MAT_STEM);
+			seg_set(c, mx, my, tx, ty, R * 0.035f, R * 0.015f, cr ? 0.3f : 0.12f, US_MAT_STEM);
+		}
+	}
+	int nb = 2 + (int)(3.0f * hsh(h + 1));
+	float rimv = cr || R < 0.03f ? 0.0f : 0.22f + 0.1f * s->lvl; /* the snow caps are the lit rim; big ones also rim their tips */
+	for (int j = 0; j < nb; j++) {
+		float f = nb > 1 ? (float)j / (nb - 1) - 0.5f : 0.0f;
+		float hb = 1.0f - 2.0f * f * f; /* taller in the middle */
+		float rx = R * (0.5f + 0.25f * hsh(h + 10 + j)) * (0.85f + 0.3f * hb);
+		float ry = rx * (0.8f + 0.5f * hsh(h + 30 + j)) * (0.7f + 0.5f * hb);
+		float cx = x0 + f * R * 1.9f + lean * R * hb * 0.5f;
+		float cy = gy - ry * 0.45f - R * 0.15f * hb;
+		needles(c, cx, cy, rx, ry, lean * (0.5f + 0.5f * hb), 7 + (int)(3 * hsh(h + 50 + j)), h + 100 * j, v, rimv, US_MAT_LEAF);
+		if (snowk > 0.05f) /* the snow sits inside the tips: the needles poke through it */
+			snow_cap(c, cx + lean * rx * 0.4f, cy + ry * 0.05f, rx * 0.74f, ry * 0.7f, ry * (0.12f + 0.3f * snowk), b->ph + j * 1.9f,
+				 sv * (0.85f + 0.15f * hsh(h + 60 + j)), US_MAT_ACCENT);
+	}
+	/* the snow heaped round its foot */
+	ellipse_set(c, x0, gy + R * 0.04f, R * 1.3f, R * (cr ? 0.2f : 0.14f), 0.0f, gv, US_MAT_WATER);
+}
+
+/* draw the shrubs whose ground y lies in [y0, y1) */
+static void shrubs(st_t *s, us_canvas *c, float A, float y0, float y1, float dens, float snowk, float wind, float night)
+{
+	int cr = c->crisp;
+	int keep = (int)(100.0f * (0.3f + 0.7f * dens));
+	float v = cr ? 0.12f : 0.035f, sv = (cr ? 0.82f : 0.6f) * (0.85f + 0.15f * night), gv = cr ? 0.48f : 0.27f + 0.08f * s->lvl;
+	for (int i = 0; i < s->nsh; i++) {
+		const shrub_t *b = &s->sh[i];
+		if (b->y < y0 || b->y >= y1 || b->rank >= keep)
+			continue;
+		shrub_draw(s, c, b, A, snowk, wind, v, sv, gv);
+	}
+}
+
+/* a Scots pine: a tall bare trunk (warm bark) and flat crown clumps, each topped with snow */
+static void pine_draw(st_t *s, us_canvas *c, const pine_t *p, float A, float snowk, float wind, float v, float sv)
+{
+	int cr = c->crisp;
+	float x0 = p->x * A, base = p->base, h = p->h;
+	float lean = 0.018f * gust_at(s, x0) + 0.004f * wind * sinf(s->ft * 0.5f + p->ph) + 0.004f * rat_at(s, x0);
+	float tx = x0 + lean * h * 6.0f, ty = base - h * 0.86f;
+	seg_set(c, x0, base, tx, ty, h * 0.022f, h * 0.01f, cr ? 0.0f : 0.05f, US_MAT_STEM);
+	uint32_t hh = (uint32_t)(p->rank * 131 + 7) * 2246822519u;
+	enum { NCL = 9 };
+	float cx[NCL], cy[NCL], rx[NCL];
+	for (int j = 0; j < NCL; j++) {
+		float t = 0.58f + 0.42f * (float)j / (NCL - 1) + 0.03f * hsh(hh + j);
+		float sd = (j % 3 == 0) ? 0.0f : ((j & 1) ? 1.0f : -1.0f);
+		float bx = x0 + lean * h * 6.0f * t * t, by = base - h * t;
+		rx[j] = h * (0.07f + 0.05f * hsh(hh + 10 + j)) * (1.3f - 0.55f * t);
+		cx[j] = bx + sd * h * (0.03f + 0.07f * hsh(hh + 20 + j)) * (1.2f - t) * 2.0f + lean * h * 2.0f;
+		cy[j] = by - rx[j] * 0.1f;
+		seg_set(c, bx, by + h * 0.02f, cx[j], cy[j], h * 0.008f, h * 0.005f, cr ? 0.0f : 0.05f, US_MAT_STEM);
+	}
+	float rimv = 0.0f; /* small and far: the snow caps are their lit rim */
+	for (int j = 0; j < NCL; j++) {
+		needles(c, cx[j], cy[j], rx[j], rx[j] * 0.62f, lean * 8.0f, 9, hh + 37 * j, v, rimv, US_MAT_LEAF);
+		needles(c, cx[j] + rx[j] * 0.5f, cy[j] + rx[j] * 0.1f, rx[j] * 0.65f, rx[j] * 0.5f, lean * 8.0f, 6, hh + 91 * j, v, rimv, US_MAT_LEAF);
+	}
+	if (snowk > 0.05f)
+		for (int j = 0; j < NCL; j++)
+			snow_cap(c, cx[j] + lean * h * 0.3f, cy[j] - rx[j] * 0.04f, rx[j] * 0.8f, rx[j] * 0.5f, rx[j] * 0.22f * snowk, p->ph + j * 2.3f, sv, US_MAT_ACCENT);
+}
+
+/* the thicket's young firs whose base lies in [y0, y1) */
+static void thicket(st_t *s, us_canvas *c, float A, float y0, float y1, float dens, float snowk, float wind, float night, double t)
+{
+	int cr = c->crisp;
+	int keep = (int)(s->nth * (0.4f + 0.6f * dens) + 0.5f);
+	for (int i = 0; i < s->nth; i++) {
+		fir_t *f = &s->tr[s->th0 + i];
+		if (f->base < y0 || f->base >= y1 || f->dyn >= keep)
+			continue;
+		float x = f->x * A;
+		float sway = 0.004f * wind * sinf((float)t * 0.55f + f->ph) + 0.035f * gust_at(s, x) + 0.012f * rat_at(s, x);
+		f->dip = 0.0f;
+		float near = us_sat((f->base - 0.67f) / 0.13f);
+		fir_draw(c, f, A, sway, snowk, cr ? 0.0f : 0.05f - 0.015f * near, (cr ? 0.8f : 0.5f + 0.15f * near) * (0.85f + 0.15f * night), US_MAT_LEAF,
+			 cr ? 0.0f : 0.06f, US_MAT_ACCENT);
+	}
+}
+
 /* ------------------------------------------------------------------ frame */
 
 static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
@@ -1998,7 +2128,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	float winter = us_world_winter(w), spring = us_world_season_w(w, 0), autumn = us_world_season_w(w, 2);
 	float day = w->daylight, dayk = us_smooth(0.12f, 0.75f, day);
 	float night = 1.0f - dayk;
-	float hat = us_sat(a->hat);
 
 	/* ---- envelopes ---- */
 	s->lvl = us_approach(s->lvl, us_sat(a->level), a->level > s->lvl ? 0.12f : 0.45f, rdt);
@@ -2014,80 +2143,76 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	float snowk = 0.45f + 0.55f * winter + 0.1f * w->moisture - 0.15f * (spring + autumn) * 0.5f;
 	snowk = us_clampf(snowk, 0.3f, 1.05f);
 	/* snowfall rate: density, winter, moisture, storm, loudness */
-	float want = 0.22f + 0.18f * dens + 0.18f * winter + 0.12f * w->moisture + 0.3f * w->storm_charge + 0.3f * s->lvl + 0.2f * s->swl;
-	s->snow = us_approach(s->snow, us_sat(want), 0.6f, rdt);
-	s->warm = us_approach(s->warm, us_sat(0.15f + 0.85f * s->lvl + 0.3f * s->lm), 0.25f, rdt);
+	float want = 0.1f + 0.15f * dens + 0.15f * winter + 0.1f * w->moisture + 0.25f * w->storm_charge + 0.2f * s->lvl + 0.12f * s->swl +
+		     0.25f * us_sat(a->flow) + 0.12f * us_sat(a->level) + 0.25f * us_sat((a->gust - 0.06f) * 1.06f);
+	want *= 0.85f;
+	s->snow = us_approach(s->snow, us_sat(want), 0.22f, rdt);
+	/* the moonlight breaking through the snow cloud onto the clearing: louder = brighter and wider */
+	s->glade = us_approach(s->glade, us_sat(0.1f + 0.5f * s->lvl + 0.2f * s->lm + 0.55f * us_sat((a->gust - 0.06f) * 1.06f)), 0.3f, rdt);
 	us_world_add(w, &w->moisture, 0.004f * s->snow, dt);
 	s->T += dt;
 	s->mistT += dt * (0.012f + 0.02f * w->wind);
 	s->cloudT += dt * (0.006f + 0.012f * w->wind);
 	float wind = (0.006f + 0.035f * w->wind) * (0.7f + 0.6f * s->wid); /* fraction of width per s */
 
-	/* ---- drums ---- */
+	/* ---- flow: the music moves through the forest as wind ----
+	 * gust (kick + low end): every tree, shrub and grass clump leans downwind in a front that rolls across the
+	 *   forest, and the falling snow is pushed along with it;
+	 * ripple (snare + mids): a shiver runs through the boughs (a travelling flutter);
+	 * shimmer (hats + air): flakes, crystals, bough snow and the frost on the grass catch the light.
+	 * All three are springs with momentum, so the forest sways with the music rather than jolting. The hits
+	 * themselves only let things go: a kick drops a laden bough's snow, a snare whirls up a flurry. */
+	float gu = us_sat((a->gust - 0.06f) * 1.06f), ri = us_sat((a->ripple - 0.06f) * 1.06f);
+	float sm = us_sat((a->shimmer - 0.06f) * 1.5f);
+	s->ft = (float)fmod(ctx->t, 10000.0);
+	s->drift = (float)fmod(a->drift, 10000.0);
+	s->bow = gu * (0.45f + 0.55f * a->gust_dir);
+	s->breeze = 0.35f * us_sat(a->flow - 0.03f);
+	s->rat = ri * (0.6f + 0.4f * sinf(s->ft * 2.3f + 1.0f));
+	s->shim = sm;
+	s->gust_dir = us_approach(s->gust_dir, a->gust_dir >= 0.0f ? 1.0f : -1.0f, 1.0f, rdt);
+	float gustx = 0.4f * gu * (0.3f + 0.7f * a->gust_dir); /* the gust carries the falling snow (fraction of width / s) */
+	/* the flow sets the pace of the fall: quiet = slow, drifting flakes; loud = a driving, swirling fall */
+	float fl = us_sat(a->flow);
+	float fallk = 0.5f + 0.6f * fl + 1.0f * gu, swk = 0.5f + 1.5f * fl + 1.0f * gu;
 	s->kick_cool -= rdt;
 	s->snare_cool -= rdt;
-	s->gust = us_approach(s->gust, 0.0f, 0.3f, rdt);
 	fir_t *dyn[3] = {&s->tr[s->lone], &s->tr[s->nearL], &s->tr[s->nearR]};
-	if (a->kick_hit && s->kick_cool <= 0.0f) {
-		s->kick_cool = 0.1f;
-		float amt = us_sat(0.5f + 0.6f * a->kick);
-		/* pick a laden bough on a near tree whose tip is on screen */
-		int nshed = a->kick > 0.6f ? 3 : 2;
-		for (int q = 0; q < nshed; q++) {
-			int bt = -1, bk = 0, bs = 0;
-			float bestw = 0.0f;
-			for (int ti = 0; ti < 3; ti++) {
-				fir_t *f = dyn[ti];
-				for (int k = 2; k < f->nt; k++)
-					for (int sd = 0; sd < 2; sd++) {
-						float x, y;
-						fir_tip(f, A, k, sd, &x, &y);
-						if (x < 0.02f || x > A - 0.02f || y > 0.97f || y < 0.05f)
-							continue;
-						float wgt = f->load[k][sd] * f->load[k][sd] * us_randr(r, 0.2f, 1.0f) * (ti == 0 ? 1.4f : 1.0f);
-						if (wgt > bestw) {
-							bestw = wgt;
-							bt = ti;
-							bk = k;
-							bs = sd;
-						}
+	if (a->kick_hit && s->kick_cool <= 0.0f && (s->kick_cool < -0.8f || us_rand(r) < 0.7f)) {
+		s->kick_cool = 0.25f;
+		float amt = us_sat(0.35f + 0.4f * a->kick);
+		/* a laden bough on a near tree (its tip on screen) lets its snow go */
+		int bt = -1, bk = 0, bs = 0;
+		float bestw = 0.0f;
+		for (int ti = 0; ti < 3; ti++) {
+			fir_t *f = dyn[ti];
+			for (int k = 2; k < f->nt; k++)
+				for (int sd = 0; sd < 2; sd++) {
+					float x, y;
+					fir_tip(f, A, k, sd, &x, &y);
+					if (x < 0.02f || x > A - 0.02f || y > 0.97f || y < 0.05f)
+						continue;
+					float wgt = f->load[k][sd] * f->load[k][sd] * us_randr(r, 0.2f, 1.0f) * (ti == 0 ? 1.4f : 1.0f);
+					if (wgt > bestw) {
+						bestw = wgt;
+						bt = ti;
+						bk = k;
+						bs = sd;
 					}
-			}
-			if (bt >= 0 && bestw > 0.01f) {
-				shed(s, dyn[bt], bk, bs, A, amt);
-				for (int i = 0; i < MAX_BIRD && bt > 0; i++) { /* a finch on that bough flits off */
-					bird_t *b = &s->bd[i];
-					if (b->state == 0 && b->tree == bt - 1 && b->k == bk && b->sd == bs)
-						bird_fly(s, b, A, snowk, 0);
 				}
+		}
+		if (bt >= 0 && bestw > 0.01f) {
+			shed(s, dyn[bt], bk, bs, A, amt);
+			for (int i = 0; i < MAX_BIRD && bt > 0; i++) { /* a finch on that bough flits off */
+				bird_t *b = &s->bd[i];
+				if (b->state == 0 && b->tree == bt - 1 && b->k == bk && b->sd == bs)
+					bird_fly(s, b, A, snowk, 0);
 			}
 		}
 	}
 	if (a->snare_hit && s->snare_cool <= 0.0f) {
-		s->snare_cool = 0.12f;
-		s->gust_dir = us_rand(r) < 0.7f ? (w->wind >= 0.0f ? 1.0f : -1.0f) : -s->gust_dir;
-		s->gust = us_sat(s->gust + 0.5f + 0.5f * a->snare);
-		flurry(s, A, us_sat(0.4f + 0.6f * a->snare), s->gust_dir);
-		/* powder blown off a few bough tips */
-		for (int q = 0; q < 2; q++) {
-			fir_t *f = dyn[1 + (us_rng_u32(r) & 1)];
-			int k = 3 + (int)(us_rand(r) * (f->nt - 3));
-			int sd = us_rng_u32(r) & 1;
-			float x, y;
-			fir_tip(f, A, k, sd, &x, &y);
-			for (int i = 0; i < 14; i++) {
-				part_t *p = spawn(s);
-				p->x = x + us_randn(r) * 0.01f;
-				p->y = y + us_randn(r) * 0.008f;
-				p->vx = s->gust_dir * us_randr(r, 0.1f, 0.35f);
-				p->vy = us_randr(r, -0.04f, 0.03f);
-				p->r = us_randr(r, 0.0012f, 0.0025f);
-				p->v = us_randr(r, 0.4f, 0.7f);
-				p->max = p->life = us_randr(r, 0.5f, 1.1f);
-				p->drag = 1.5f;
-				p->kind = 2;
-			}
-		}
+		s->snare_cool = 0.3f;
+		flurry(s, A, us_sat(0.3f + 0.4f * a->snare), s->gust_dir);
 		/* a strong crack can startle the owl off its perch */
 		if (s->owl_state == 0 && a->snare > 0.7f && s->owl_away <= 0.0f && us_rand(r) < 0.35f) {
 			s->owl_state = 1;
@@ -2098,21 +2223,22 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			s->owl_t = 0.0f;
 		}
 	}
-	s->frost_gl *= expf(-rdt / 0.12f);
-	if (a->hat_hit) {
-		s->frost_gl = us_sat(0.6f + 0.6f * hat); /* frost on the grass heads glints */
-		/* a scatter of flakes and snow crystals catch the light */
-		float pf = 0.25f + 0.3f * hat + 0.1f * s->hi;
+	/* glints: the shimmer sets how many flakes, crystals and bough-snow sparks catch the light; each eases in
+	 * and out (gt is the spark, gl follows it) */
+	s->frost_gl = us_approach(s->frost_gl, sm, 0.12f, rdt);
+	{
+		float pf = rdt * (0.15f + 1.6f * sm + 0.2f * s->hi);
 		for (int i = 0; i < MAX_MID; i++)
 			if (us_rand(r) < pf)
-				s->fm[i].gl = 1.0f;
+				s->fm[i].gt = 1.0f;
 		for (int i = 0; i < MAX_NEAR; i++)
 			if (us_rand(r) < pf)
-				s->fn[i].gl = 1.0f;
+				s->fn[i].gt = 1.0f;
 		for (int i = 0; i < MAX_CRYS; i++)
-			if (us_rand(r) < pf * 1.5f)
-				s->cr[i].gl = 1.0f;
-		int ng = (int)(8 + 14 * hat);
+			if (us_rand(r) < pf * 1.4f)
+				s->cr[i].gt = 1.0f;
+		float ngf = rdt * (2.0f + 40.0f * sm);
+		int ng = (int)ngf + (us_rand(r) < ngf - floorf(ngf));
 		for (int q = 0; q < ng; q++) {
 			int ti = (int)(us_rand(r) * 3.0f) % 3;
 			fir_t *f = ti == 0 ? &s->tr[s->lone] : &s->tr[ti == 1 ? s->nearL : s->nearR];
@@ -2121,35 +2247,47 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			s->cg[s->cgi].k = 1 + (int)(us_rand(r) * (f->nt - 1));
 			s->cg[s->cgi].sd = us_rng_u32(r) & 1;
 			s->cg[s->cgi].u = us_randr(r, 0.35f, 0.95f);
-			s->cg[s->cgi].gl = us_randr(r, 0.7f, 1.0f);
+			s->cg[s->cgi].gt = us_randr(r, 0.7f, 1.0f);
+			s->cg[s->cgi].gl = 0.0f;
 		}
 	}
-	float gdecay = expf(-rdt / 0.075f);
-	/* the kick's thump: every near bough is knocked down and twangs back, a quick stiff shiver */
-	if (a->kick_hit)
-		s->kdv -= (0.7f + 0.5f * a->kick + 0.4f * a->sub) * 40.0f;
+	/* spindrift: while a gust blows, powder streams off the laden boughs and is lifted off the snow and carried
+	 * downwind (the stream thickens and thins with the gust; each grain eases in) */
 	{
-		float om = US_TAU * 6.5f, zeta = 0.3f, h = (rdt > 0.1f ? 0.1f : rdt) / 6.0f;
-		for (int it = 0; it < 6; it++) {
-			s->kdv += (-om * om * s->kd - 2.0f * zeta * om * s->kdv) * h;
-			s->kd += s->kdv * h;
+		float rate = 300.0f * gu * gu * (0.5f + 0.5f * snowk);
+		s->drift_acc += rate * rdt;
+		int nsp = (int)s->drift_acc;
+		if (nsp > 40)
+			nsp = 40;
+		s->drift_acc -= floorf(s->drift_acc);
+		float dirx = 0.3f + 0.7f * a->gust_dir;
+		for (int q = 0; q < nsp; q++) {
+			part_t *p = spawn(s);
+			if (us_rand(r) < 0.45f) { /* off a bough tip of a near tree */
+				fir_t *f = dyn[(int)(us_rand(r) * 3.0f) % 3];
+				int k = 2 + (int)(us_rand(r) * (f->nt - 2));
+				fir_tip(f, A, k < f->nt ? k : f->nt - 1, us_rng_u32(r) & 1, &p->x, &p->y);
+				p->x += us_randn(r) * 0.01f;
+			} else { /* lifted off the snow of the clearing */
+				float z = us_rand(r);
+				p->x = us_rand(r) * A;
+				p->y = us_lerp(HORIZ + 0.03f, 0.98f, z * z);
+			}
+			p->vx = dirx * us_randr(r, 0.15f, 0.4f);
+			p->vy = us_randr(r, -0.06f, 0.0f);
+			p->r = us_randr(r, 0.0009f, 0.0022f);
+			p->v = us_randr(r, 0.35f, 0.65f);
+			p->max = p->life = us_randr(r, 0.7f, 1.4f);
+			p->drag = 1.4f;
+			p->kind = 2;
 		}
-		s->kd = us_clampf(s->kd, -1.5f, 1.5f);
 	}
+	float gfall = expf(-rdt / 0.4f); /* a glint's spark fades ... */
+	float grise = 1.0f - expf(-rdt / 0.16f); /* ... and its light follows it smoothly */
+	/* (the boughs never bob vertically: their flat undersides would step a row at a time; the ripple's shiver
+	 * is a sideways flutter in each tree's sway instead) */
 	for (int ti = 0; ti < 3; ti++)
-		dyn[ti]->dip = -0.014f * s->kd * (ti == 0 ? 1.4f : 1.0f) * (cr ? 1.5f : 1.0f);
-	float gustx = s->gust * s->gust_dir * 0.5f;
-	/* the snare's gust bends every tree downwind and lets it whip back */
-	if (a->snare_hit)
-		s->gsv += s->gust_dir * (0.8f + 0.6f * a->snare) * 22.0f;
-	{
-		float om = US_TAU * 4.0f, zeta = 0.28f, h = (rdt > 0.1f ? 0.1f : rdt) / 6.0f;
-		for (int it = 0; it < 6; it++) {
-			s->gsv += (-om * om * s->gs - 2.0f * zeta * om * s->gsv) * h;
-			s->gs += s->gsv * h;
-		}
-		s->gs = us_clampf(s->gs, -1.5f, 1.5f);
-	}
+		dyn[ti]->dip = 0.0f;
 
 	/* bough springs + snow regrowth on the dynamic firs */
 	{
@@ -2249,7 +2387,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					}
 					continue;
 				}
-				float sway = (0.006f * w->wind * sinf((float)ctx->t * 0.5f + f->ph) + 0.01f * s->gs) * (L + 1) / NLAYER;
+				float sway = (0.006f * w->wind * sinf((float)ctx->t * 0.5f + f->ph) + 0.02f * gust_at(s, f->x * A)) * (L + 1) / NLAYER;
 				fir_draw(c, f, A, sway, snowk * (L == 0 ? 0.6f : 1.0f), v, sv, lm[L], cr ? 0.0f : v * 0.9f, (L < 2 || (cr && L < 3)) ? US_MAT_WATER : US_MAT_ACCENT);
 			}
 			if (band_sil) {
@@ -2294,9 +2432,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				int nf = (int)(MAX_FAR * us_sat(0.15f + 0.85f * s->snow) * (cr ? 0.35f : 1.0f)); /* a pixel each: fewer on crisp canvases */
 				for (int i = 0; i < MAX_FAR; i++) {
 					flake_t *f = &s->ff[i];
-					f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 1.5f, rdt);
-					f->y += f->vy * dt * (0.8f + 0.4f * s->snow);
-					f->x += (wind * 0.6f + gustx * 0.4f + 0.004f * sinf(f->ph + (float)ctx->t * 0.7f)) * dt / A;
+					f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 0.5f, rdt);
+					f->y += f->vy * dt * (0.8f + 0.4f * s->snow) * fallk;
+					f->x += (wind * 0.6f + gustx * 0.4f + 0.004f * swk * sinf(f->ph + s->drift * 2.4f)) * dt / A;
 					if (f->y > SKY_Y1) {
 						new_flake(r, f, 0, 0);
 						f->a = i < nf ? 1.0f : 0.0f;
@@ -2310,15 +2448,16 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 	}
 
-	/* ---- the clearing: snow ground as a tone field (drifts lit and shadowed, the window's warm pool) ---- */
+	/* ---- the clearing: snow ground as a tone field (drifts lit and shadowed, moonlight breaking through) ---- */
 	float gyc[129];
 	for (int i = 0; i <= 128; i++) {
 		float xf = i / 128.0f;
 		gyc[i] = HORIZ + 0.005f * us_noise2(xf * 3.0f, 9.1f) + 0.003f * us_noise2(xf * 11.0f, 2.2f);
 	}
-	float cabgy = gyc[(int)(s->cab_x * 128.0f)] + 0.006f;
-	float wpx = s->cab_x * A - 0.02f, wpy = cabgy + 0.03f; /* pool of window light */
-	float warm = s->warm;
+	/* the moonlit glade: where the snow cloud thins, moonlight falls on the clearing in a broad soft pool that
+	 * wanders slowly with the cloud (centred on the left third, over the young spruce knot) */
+	float glade = s->glade * moonv;
+	float wpx = (0.31f + 0.07f * sinf(s->cloudT * 2.1f)) * A, wpy = 0.745f + 0.012f * sinf(s->cloudT * 1.3f + 1.0f);
 	{
 		int W = c->w < MAXCOL ? c->w : MAXCOL;
 		for (int px = 0; px < W; px++) {
@@ -2330,7 +2469,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		float *gs = s->gnd, *gl = s->gnd + GGW * GGH, *gw_ = s->gnd + 2 * GGW * GGH;
 		float base0 = (cr ? 0.3f : 0.15f) + dayk * (cr ? 0.12f : 0.05f) + (cr ? 0.0f : 0.04f * s->lvl);
 		float base1 = (cr ? 0.42f : 0.22f) + dayk * (cr ? 0.12f : 0.05f) + (cr ? 0.0f : 0.04f * s->lvl);
-		float pool = (0.05f + 0.17f * warm) * (1.0f - 0.6f * dayk) * (cr ? 1.6f : 1.0f);
+		float pool = (0.05f + 0.28f * glade) * (1.0f - 0.6f * dayk) * (cr ? 1.3f : 1.0f);
 		/* the snow surface: a soft height field seen in perspective, lit from the moon (upper right) */
 		float (*H)[GGW + 1] = s->H;
 		if (s->H_aspect != A) {
@@ -2367,13 +2506,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float lf = us_sat(1.3f * lit - 0.1f + 0.5f * dayk) * 0.8f;
 				gs[j * GGW + i] = v * (1.0f - lf);
 				gl[j * GGW + i] = v * lf;
-				float pr = 0.7f + 0.6f * warm; /* the pool spreads as the hearth (and the music) warms */
-				float dx = (x - wpx) / (0.11f * pr), dyp = (y - wpy) / (0.03f * pr);
-				float g = pool * expf(-(dx * dx + dyp * dyp));
-				/* the window's light falls out onto the snow as a soft fan */
-				float fx = (x - wpx) / (0.02f + 0.3f * us_sat(y - cabgy));
-				if (y > cabgy)
-					g += pool * 0.45f * expf(-fx * fx) * expf(-(y - cabgy) / 0.1f);
+				float pr = 0.75f + 0.5f * glade; /* the pool widens as the music swells */
+				float dx = (x - wpx) / (0.2f * pr), dyp = (y - wpy) / (0.055f * pr);
+				float g = pool * expf(-(dx * dx + dyp * dyp)) * (0.6f + 0.4f * lit + 0.3f * lf);
 				gw_[j * GGW + i] = g;
 			}
 		}
@@ -2381,7 +2516,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			gs[q] += gl[q];
 			gl[q] = gw_[q];
 		}
-		static const uint8_t mats[2] = {US_MAT_WATER, US_MAT_LIGHT};
+		static const uint8_t mats[2] = {US_MAT_WATER, US_MAT_ACCENT};
 		tone(c, s->gnd, 2, GGW, GGH, mats, GY0, 1.0f, s->topS);
 		/* a fine moonlit line along the far edge of the clearing + along each drift crest */
 		if (!cr) {
@@ -2413,24 +2548,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 	}
 
-	/* ---- tracks: a path of boot prints from the door down out of the picture, and the deer's ---- */
+	/* ---- tracks: the deer's prints, filling in with snow ---- */
 	{
-		float dx0 = s->cab_x * A + 0.021f, dy0 = cabgy + 0.004f;
-		float ex = s->cab_x * A + 0.32f, ey = 1.03f;
-		float mx = s->cab_x * A + 0.05f, my = 0.82f;
 		float sv = cr ? 0.18f : 0.12f;
-		for (int k = 1; k < 40; k++) {
-			float t = k / 40.0f;
-			float bx = (1 - t) * (1 - t) * dx0 + 2 * (1 - t) * t * mx + t * t * ex;
-			float by = (1 - t) * (1 - t) * dy0 + 2 * (1 - t) * t * my + t * t * ey;
-			float tx = 2 * (1 - t) * (mx - dx0) + 2 * t * (ex - mx), ty = 2 * (1 - t) * (my - dy0) + 2 * t * (ey - my);
-			float tl = sqrtf(tx * tx + ty * ty) + 1e-6f;
-			float nx = -ty / tl, ny = tx / tl;
-			float z = us_sat((by - HORIZ) / (1.0f - HORIZ));
-			float sc = 0.25f + 1.6f * z;
-			float side = (k & 1) ? 1.0f : -1.0f;
-			dab_min(c, bx + nx * 0.004f * sc * side, by + ny * 0.0015f * sc * side, 0.0035f * sc, 0.0012f * sc, sv + 0.06f * (1.0f - z));
-		}
 		for (int i = 0; i < MAX_PRINT; i++) {
 			print_t *p = &s->pr[i];
 			p->age += dt * (0.4f + s->snow);
@@ -2442,35 +2562,46 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 	}
 
-	/* ---- crystals in the snow (glint on hats) ---- */
+	/* ---- crystals in the snow (glint with the shimmer) ---- */
 	for (int i = 0; i < MAX_CRYS; i++) {
 		crys_t *k = &s->cr[i];
-		k->gl *= gdecay;
+		k->gt *= gfall;
+		k->gl += (k->gt - k->gl) * grise;
 		float x = k->x * A, y = k->y;
 		int px = (int)(x * S);
 		if (px < 0 || px >= c->w || y * S < s->topS[px] + 1.0f)
 			continue;
-		float near_win = expf(-((x - wpx) * (x - wpx) / 0.04f + (y - wpy) * (y - wpy) / 0.006f));
-		float base = cr ? 0.0f : 0.16f * (0.4f + 0.6f * us_noise2(i * 3.1f, (float)ctx->t * 0.6f)) * (0.4f + 0.6f * s->hi);
+		/* in the moonlit glade the snow sparkles more */
+		float in_glade = glade * expf(-((x - wpx) * (x - wpx) / 0.04f + (y - wpy) * (y - wpy) / 0.006f));
+		float base = cr ? 0.0f : 0.16f * (0.4f + 0.6f * us_noise2(i * 3.1f, (float)ctx->t * 0.6f)) * (0.4f + 0.6f * s->hi + 0.8f * in_glade);
 		float v = (base + 0.9f * k->gl) * k->m;
 		if (v < 0.08f)
 			continue;
-		uint8_t m = near_win * warm > 0.25f ? US_MAT_LIGHT : US_MAT_ACCENT;
+		uint8_t m = US_MAT_ACCENT;
 		float z = us_sat((y - HORIZ) / (1.0f - HORIZ));
-		float ln = (0.003f + 0.006f * z) * (0.3f + 1.2f * sinf(US_PI * us_sat(1.1f - k->gl)));
+		float ln = (0.003f + 0.006f * z) * (0.2f + 1.0f * k->gl);
 		if (cr)
-			us_point(c, x, y, k->gl > 0.3f ? 0.004f : 0.002f, v, m);
+			us_point(c, x, y, k->gl > 0.45f ? 0.004f : 0.002f, v, m);
 		else {
 			us_point(c, x, y, 0.0009f, v, m);
-			if (k->gl > 0.3f) {
+			if (k->gl > 0.1f) {
 				us_line(c, x - ln, y, x + ln, y, 0.0008f, v * 0.85f, m);
 				us_line(c, x, y - ln * 0.8f, x, y + ln * 0.8f, 0.0008f, v * 0.85f, m);
 			}
 		}
 	}
 
-	/* ---- the cabin ---- */
-	cabin(s, ctx, c, cabgy, warm, day, snowk);
+	/* ---- lush: Scots pines and young spruce along the clearing's far edge, shrubs poking through ---- */
+	{
+		float wv = w->wind;
+		int npn = (int)(MAX_PINE * (0.3f + 0.7f * dens) + 0.5f);
+		for (int i = 0; i < MAX_PINE; i++)
+			if (s->pn[i].rank < npn)
+				pine_draw(s, c, &s->pn[i], A, snowk, wv, cr ? 0.0f : 0.04f, (cr ? 0.75f : 0.46f) * (0.85f + 0.15f * night));
+		shrubs(s, c, A, 0.0f, 0.69f, dens, snowk, wv, night);
+		thicket(s, c, A, 0.0f, 0.72f, dens, snowk, wv, night, ctx->t);
+		shrubs(s, c, A, 0.69f, 0.745f, dens, snowk, wv, night);
+	}
 
 	/* ---- hares and the deer, far to near ---- */
 	deer_step(s, ctx, dens);
@@ -2483,11 +2614,13 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	for (int i = 0; i < MAX_HARE; i++)
 		if (s->hr[i].away <= 0.0f && s->deer_on && s->hr[i].y >= s->deer_y)
 			hare_draw(&s->hr[i], c, A, winter, (float)ctx->t, i, s->lvl);
+	shrubs(s, c, A, 0.745f, 0.80f, dens, snowk, w->wind, night);
+	thicket(s, c, A, 0.72f, 0.8f, dens, snowk, w->wind, night, ctx->t);
 
 	/* ---- the lone fir in the clearing, with the snow mounded at its foot ---- */
 	{
 		fir_t *f = &s->tr[s->lone];
-		float sway = 0.01f * w->wind * sinf((float)ctx->t * 0.6f + f->ph) + 0.006f * gustx - 0.012f * s->kd + 0.03f * s->gs;
+		float sway = 0.01f * w->wind * sinf((float)ctx->t * 0.6f + f->ph) + 0.035f * gust_at(s, f->x * A) + 0.012f * rat_at(s, f->x * A);
 		fir_draw(c, f, A, sway, snowk, cr ? 0.0f : 0.045f, cr ? 0.8f : 0.66f, US_MAT_LEAF, cr ? 0.0f : 0.06f, US_MAT_ACCENT);
 		float x = f->x * A, y = f->base;
 		float p[2 * 10];
@@ -2509,18 +2642,26 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 
 	/* ---- the fox, mousing in the clearing ---- */
 	fox_step(s, ctx, dens);
+	shrubs(s, c, A, 0.8f, s->fox_on ? s->fox_y : 0.92f, dens, snowk, w->wind, night);
 	if (s->fox_on)
 		fox_draw(s, c, A, dayk, (float)ctx->t);
+	if (s->fox_on)
+		shrubs(s, c, A, s->fox_y, 0.92f, dens, snowk, w->wind, night);
 
 	/* ---- mid flakes ---- */
 	{
+		float bmx = moonx, bmy = moony, bdx = wpx - moonx, bdy = wpy - moony;
+		float ibl = 1.0f / (sqrtf(bdx * bdx + bdy * bdy) + 1e-6f);
+		bdx *= ibl;
+		bdy *= ibl;
 		int nf = (int)(MAX_MID * us_sat(0.12f + 0.88f * s->snow) * (cr ? 0.55f : 1.0f));
 		for (int i = 0; i < MAX_MID; i++) {
 			flake_t *f = &s->fm[i];
-			f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 1.2f, rdt);
-			f->gl *= gdecay;
-			f->y += f->vy * dt * (0.8f + 0.4f * s->snow);
-			f->x += (wind + gustx + 0.008f * sinf(f->ph + (float)ctx->t * 0.9f)) * dt / A;
+			f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 0.25f, rdt);
+			f->gt *= gfall;
+			f->gl += (f->gt - f->gl) * grise;
+			f->y += f->vy * dt * (0.8f + 0.4f * s->snow) * fallk;
+			f->x += (wind + gustx + 0.008f * swk * sinf(f->ph + s->drift * 3.0f)) * dt / A;
 			if (f->y > 1.03f) {
 				new_flake(r, f, 1, 0);
 				f->a = i < nf ? 1.0f : 0.0f;
@@ -2529,11 +2670,18 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			if (f->a < 0.02f)
 				continue;
 			float x = f->x * A;
-			float lw = expf(-((x - wpx) * (x - wpx) + (f->y - cabgy + 0.02f) * (f->y - cabgy + 0.02f)) / 0.012f) * warm;
-			float v = f->v * f->a * (1.0f + 0.4f * lw) + f->gl * 0.6f;
-			uint8_t m = lw > 0.3f ? US_MAT_LIGHT : US_MAT_WATER;
+			/* flakes falling through the moonbeam (from the moon down to the glade) catch its light */
+			float lw = 0.0f;
+			if (glade > 0.02f) {
+				float px_ = x - bmx, py_ = f->y - bmy;
+				float along = us_sat((px_ * bdx + py_ * bdy) * ibl), perp = px_ * bdy - py_ * bdx;
+				float bw = 0.03f + 0.12f * along;
+				lw = glade * expf(-perp * perp / (bw * bw)) * us_smooth(0.0f, 0.25f, along);
+			}
+			float v = f->v * f->a * (1.0f + 0.7f * lw) + f->gl * 0.6f;
+			uint8_t m = lw > 0.35f ? US_MAT_ACCENT : US_MAT_WATER;
 			us_point(c, x, f->y, cr ? 0.002f : f->r * (1.0f + 0.4f * f->gl), cr ? v * 0.7f : v, m);
-			if (f->gl > 0.2f && !cr) {
+			if (f->gl > 0.1f && !cr) {
 				float ln = 0.007f * f->gl;
 				us_line(c, x - ln, f->y, x + ln, f->y, 0.0007f, f->gl * 0.7f, US_MAT_ACCENT);
 				us_line(c, x, f->y - ln, x, f->y + ln, 0.0007f, f->gl * 0.7f, US_MAT_ACCENT);
@@ -2541,15 +2689,17 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 	}
 
-	/* ---- frosted grass through the snow in the foreground: wind, the gust, the kick's thump ---- */
-	grass_draw(s, c, A, 0.25f * w->wind * sinf((float)ctx->t * 0.7f) + 0.35f * s->gs - 0.1f * s->kd, (float)ctx->t);
+	s->ngr = 6 + (int)(12.0f * dens);
+	/* ---- frosted grass and shrubs through the snow in the foreground: wind, the gust front, the ripple ---- */
+	grass_draw(s, c, A, 0.25f * w->wind * sinf((float)ctx->t * 0.7f), (float)ctx->t);
+	shrubs(s, c, A, 0.92f, 2.0f, dens, snowk, w->wind, night);
 
 	/* ---- the two big frame firs, and the owl on the left one ---- */
 	{
 		float nv = cr ? 0.0f : 0.022f, nsv = cr ? 0.85f : 0.74f;
 		for (int q = 0; q < 2; q++) {
 			fir_t *f = &s->tr[q ? s->nearR : s->nearL];
-			float sway = (0.008f * w->wind + 0.003f) * sinf((float)ctx->t * 0.45f + f->ph) + 0.004f * gustx - (q ? -0.008f : 0.008f) * s->kd + 0.016f * s->gs; /* the thump rocks them, the gust bends them */
+			float sway = (0.008f * w->wind + 0.003f) * sinf((float)ctx->t * 0.45f + f->ph) + 0.045f * gust_at(s, f->x * A) + 0.008f * rat_at(s, f->x * A); /* the gust front bends them */
 			fir_draw(c, f, A, sway, snowk, nv, nsv * (0.8f + 0.2f * night), US_MAT_LEAF, cr ? 0.0f : 0.04f, US_MAT_ACCENT);
 			s->fir_sway[q] = sway;
 		}
@@ -2622,10 +2772,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* ---- glints on the bough snow ---- */
 	{
 		for (int i = 0; i < MAX_CG; i++) {
+			s->cg[i].gt *= gfall;
+			s->cg[i].gl += (s->cg[i].gt - s->cg[i].gl) * grise;
 			float g = s->cg[i].gl;
-			if (g < 0.03f)
+			if (g < 0.03f && s->cg[i].gt < 0.03f)
 				continue;
-			s->cg[i].gl = g * gdecay;
 			int ti = s->cg[i].t;
 			fir_t *f = ti == 0 ? &s->tr[s->lone] : &s->tr[ti == 1 ? s->nearL : s->nearR];
 			int k = s->cg[i].k, sd = s->cg[i].sd;
@@ -2637,7 +2788,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float t = a0 + u * (b0 - a0) - T.th[k][sd] * 0.4f;
 			float hw = T.E[k][sd] * bough(u) * 0.97f;
 			float x = f->x * A + (sd ? hw : -hw), y = f->base - f->h + t * f->h * 0.9f;
-			float ln = (0.004f + 0.006f * f->h) * sinf(US_PI * us_sat(1.15f - g)) * 1.3f;
+			float ln = (0.004f + 0.006f * f->h) * g * 1.3f;
 			if (cr)
 				us_disc(c, x, y, 0.004f, g, US_MAT_ACCENT);
 			else {
@@ -2656,10 +2807,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		int nf = (int)(MAX_NEAR * us_sat(0.1f + 0.9f * s->snow) * (0.5f + 0.5f * dens));
 		for (int i = 0; i < MAX_NEAR; i++) {
 			flake_t *f = &s->fn[i];
-			f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 1.0f, rdt);
-			f->gl *= gdecay;
-			f->y += f->vy * dt * (0.8f + 0.4f * s->snow);
-			f->x += (wind * 1.6f + gustx * 1.5f + 0.02f * sinf(f->ph + (float)ctx->t * 0.8f)) * dt / A;
+			f->a = us_approach(f->a, i < nf ? 1.0f : 0.0f, 0.25f, rdt);
+			f->gt *= gfall;
+			f->gl += (f->gt - f->gl) * grise;
+			f->y += f->vy * dt * (0.8f + 0.4f * s->snow) * fallk;
+			f->x += (wind * 1.6f + gustx * 1.5f + 0.02f * swk * sinf(f->ph + s->drift * 2.6f)) * dt / A;
 			if (f->y > 1.06f) {
 				new_flake(r, f, 2, 0);
 				f->a = i < nf ? 1.0f : 0.0f;
@@ -2673,7 +2825,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			} else {
 				us_disc(c, x, f->y, f->r, v * 0.35f, US_MAT_WATER);
 				us_disc(c, x, f->y, f->r * 0.55f, v * (0.75f + 0.5f * f->gl), US_MAT_ACCENT);
-				if (f->gl > 0.2f) {
+				if (f->gl > 0.1f) {
 					float ln = f->r * 1.8f * f->gl;
 					us_line(c, x - ln, f->y, x + ln, f->y, 0.0008f, f->gl * 0.8f, US_MAT_ACCENT);
 					us_line(c, x, f->y - ln, x, f->y + ln, 0.0008f, f->gl * 0.8f, US_MAT_ACCENT);
