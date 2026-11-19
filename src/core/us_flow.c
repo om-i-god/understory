@@ -51,15 +51,24 @@ void us_flow_update(us_flow *f, us_audio *a, float real_dt, float sim_dt)
 		f->hold[k] = fmaxf(in[k], f->hold[k] * decay);
 		if (!isfinite(f->hold[k]))
 			f->hold[k] = 0;
-		/* critically damped spring toward the held drive (semi-implicit Euler) */
+		/* critically damped spring toward the held drive (semi-implicit Euler), sub-stepped at <= 1/60 s so
+		 * it stays stable when frames run long (a struggling machine hands us up to 0.1 s) */
 		float w = OMEGA[k];
-		f->v[k] += (w * w * (f->hold[k] - f->x[k]) - 2.0f * w * f->v[k]) * real_dt;
-		float step = us_clampf(f->v[k] * real_dt, -cap, cap);
-		f->x[k] += step;
-		if (f->x[k] < 0 || f->x[k] > 1) {
-			f->x[k] = us_clampf(f->x[k], 0.0f, 1.0f);
-			f->v[k] = 0;
+		int ns = (int)ceilf(real_dt * 60.0f - 1e-4f);
+		if (ns < 1)
+			ns = 1;
+		float h = real_dt / ns, x0 = f->x[k];
+		for (int si = 0; si < ns; si++) {
+			f->v[k] += (w * w * (f->hold[k] - f->x[k]) - 2.0f * w * f->v[k]) * h;
+			f->x[k] += f->v[k] * h;
+			if (f->x[k] < 0 || f->x[k] > 1) {
+				f->x[k] = us_clampf(f->x[k], 0.0f, 1.0f);
+				f->v[k] = 0;
+			}
 		}
+		/* the frame's total step is still capped (MAXSTEP per 1/60 s) */
+		float step = us_clampf(f->x[k] - x0, -cap, cap);
+		f->x[k] = x0 + step;
 		if (!isfinite(f->x[k]) || !isfinite(f->v[k]))
 			f->x[k] = f->v[k] = 0;
 		*out[k] = IDLE + (1.0f - IDLE) * f->x[k];

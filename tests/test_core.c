@@ -403,6 +403,41 @@ static void test_flow_silence_idle(void)
 	CHECK(stuck == 0, "drift stood still on %d silent frames", stuck);
 }
 
+/* at low frame rates (a struggling machine: OBS hands the engine up to 0.1 s per frame) the springs must still
+ * settle to idle in silence, never ring frame to frame */
+static void test_flow_low_fps_settles(void)
+{
+	const float dts[3] = {1.0f / 30, 1.0f / 12, 0.1f};
+	for (int di = 0; di < 3; di++) {
+		float dt = dts[di];
+		us_flow f;
+		us_flow_reset(&f);
+		us_audio a;
+		int n = (int)(4.0f / dt);
+		for (int i = 0; i < n; i++) {
+			hot_input(&a, i);
+			us_flow_update(&f, &a, dt, dt);
+		}
+		float prev[4] = {0};
+		int flips = 0;
+		for (int i = 0; i < n; i++) {
+			memset(&a, 0, sizeof(a));
+			us_flow_update(&f, &a, dt, dt);
+			for (int k = 0; k < 4; k++) {
+				float v = *flow_sig(&a, k);
+				if (i > n / 2 && fabsf(v - prev[k]) > 0.02f)
+					flips++;
+				prev[k] = v;
+			}
+		}
+		for (int k = 0; k < 4; k++) {
+			float v = *flow_sig(&a, k);
+			CHECK(v > 0 && v <= 0.15f, "dt %.3f: %s after 4 s silence = %.3f (want settled idle)", dt, flow_name[k], v);
+		}
+		CHECK(flips == 0, "dt %.3f: springs still moving %d times in the last 2 s of silence (ringing)", dt, flips);
+	}
+}
+
 static void test_flow_slow_speed(void)
 {
 	us_flow f;
@@ -577,6 +612,7 @@ int main(void)
 	test_flow_smooth_hot();
 	test_flow_rise();
 	test_flow_silence_idle();
+	test_flow_low_fps_settles();
 	test_flow_slow_speed();
 	test_flow_nan();
 	test_flow_survives_scene_change();
