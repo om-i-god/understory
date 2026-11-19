@@ -611,11 +611,15 @@ static float drift_at(const st_t *st, float u)
  * the low ground it runs through (the banks, reed beds and flowers keep to it); brook_hw its water's half-width */
 static float track_x(const st_t *st, float A, float z)
 {
-	return A * (us_lerp(st->track_u1, st->track_u0, z) + st->track_bend * sinf(US_PI * z) * (1.0f - 0.5f * z) +
-		    0.035f * (0.3f + 0.7f * z) * sinf(z * 11.0f + st->so));
+	/* meanders laid out on the ground (a lateral swing per metre of distance), so perspective tightens them
+	 * toward the horizon */
+	float d = 1.0f / (z + 0.08f);
+	return A * (us_lerp(st->track_u1, st->track_u0, z) + 0.5f * st->track_bend * sinf(US_PI * z)) +
+	       z * (0.2f * sinf(2.1f * d + st->so) + 0.07f * sinf(5.3f * d + 1.7f * st->so));
 }
 static float track_w(float z) { return 0.46f * z; }
-static float brook_hw(float z) { return 0.003f + 0.06f * z; }
+/* the water's half-width: it narrows over riffles and widens into slow pools */
+static float brook_hw(float z) { return (0.004f + 0.065f * z) * (0.85f + 0.4f * us_noise2(z * 7.0f, 3.7f)); }
 
 /* 4x4 Bayer matrix for dithered pixel clouds */
 static const uint8_t bayer4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
@@ -1438,11 +1442,14 @@ static void willow(st_t *st, us_canvas *c, float A, float t, float dens, float s
 		float u = (sI + 0.5f + 0.3f * (hf(h) - 0.5f)) / nstr, e = 2.0f * u - 1.0f;
 		float x0 = cx + e * R * 0.75f;
 		float y0 = cyt + S * 0.06f + S * 0.3f * e * e + S * 0.1f * hf(h + 6) - S * 0.06f * e * st->bank_side;
-		float hem = by - S * (0.01f + 0.3f * hf(h + 1) * hf(h + 7)) - S * (0.1f + 0.08f * us_noise2(e * 3.0f, 5.5f)) * e * e -
-			    S * 0.05f * (1.0f + e * st->bank_side);
+		/* a ragged hem: strands of every length, a few sweeping the grass */
+		float hem = by - S * (0.01f + 0.42f * hf(h + 1) * (0.4f + 0.6f * hf(h + 7))) -
+			    S * (0.1f + 0.08f * us_noise2(e * 3.0f, 5.5f)) * e * e - S * 0.05f * (1.0f + e * st->bank_side);
 		float len = hem - y0;
 		float g = gust_at(st, x0);
-		float sway = 1.5f * g + us_noise2(x0 * 4.0f - st->gust_t * 0.5f, sI * 0.37f) * (0.01f + 0.06f * st->wind_s);
+		/* the gust sweeps the curtain, the longer strands furthest, each a little out of step */
+		float sway = (1.6f + 1.4f * hf(h + 8)) * g * (0.7f + 0.3f * sinf(sI * 2.7f + st->mclock * 2.0f)) +
+			     us_noise2(x0 * 4.0f - st->gust_t * 0.5f, sI * 0.37f) * (0.01f + 0.06f * st->wind_s);
 		float out = e * R * 0.45f; /* the outer strands arc out before they fall */
 		for (int k = 0; k < NK; k++) {
 			float v = (float)k / (NK - 1);
@@ -1891,15 +1898,15 @@ if (ctx->crisp)
 		float gx = track_x(st, A, zh), gw = brook_hw(zh) * 1.6f + 0.004f;
 		float r0 = 0.0045f + 0.03f * zh;
 		uint8_t hm = snowy > 0.5f ? US_MAT_STEM : US_MAT_LEAF;
-		for (float x = -0.01f; x < A + 0.01f; x += r0 * 1.15f) {
-			if (fabsf(x - gx) < gw)
-				continue;
-			float n = us_noise2(x * 9.0f, st->so + 5.0f), n2 = us_noise2(x * 23.0f, st->so);
-			if (n < -0.45f) /* field gateways and gaps */
-				continue;
-			float rr = r0 * (0.8f + 0.35f * n2 + 0.3f * n);
-			float y = ground_y(zh) - rr * 0.6f;
-			if (ctx->crisp) {
+		if (ctx->crisp) {
+			for (float x = -0.01f; x < A + 0.01f; x += r0 * 1.15f) {
+				if (fabsf(x - gx) < gw)
+					continue;
+				float n = us_noise2(x * 9.0f, st->so + 5.0f), n2 = us_noise2(x * 23.0f, st->so);
+				if (n < -0.45f) /* field gateways and gaps */
+					continue;
+				float rr = r0 * (0.8f + 0.35f * n2 + 0.3f * n);
+				float y = ground_y(zh) - rr * 0.6f;
 				/* a dark, rounded mass with lighter leaves catching the sky along its top */
 				float hr = rr * (1.3f + 0.5f * (n2 + 0.5f));
 				if (snowy > 0.5f)
@@ -1907,30 +1914,55 @@ if (ctx->crisp)
 				else
 					dark_disc(c, x, y - hr * 0.35f, hr, 8, US_MAT_BG);
 				us_disc(c, x - hr * 0.25f, y - hr * 0.8f, hr * 0.45f, snowy > 0.5f ? 0.45f : 0.13f, hm);
-			} else {
-				/* a dark leafy mass that hides what is behind it, the crown scalloped and lit; it bows in the gust */
-				float lx = x + gust_at(st, x) * rr * 2.0f;
-				fill_disc(c, lx, y - rr * 0.1f, rr * 1.05f, 0.0f, hm);
-				ellipse(c, lx, y - rr * 0.1f, rr * 1.05f, rr * 0.95f, US_PI * 1.05f, US_TAU - 0.05f,
-					0.26f * (0.85f + 0.3f * st->sh * sinf(x * 40.0f + st->mclock * 3.0f)), hm);
-				ellipse(c, lx - rr * 0.25f, y - rr * 0.45f, rr * 0.45f, rr * 0.35f, US_PI, US_TAU, 0.16f, hm);
-				if (snowy > 0.2f)
-					ellipse(c, x, y - rr * 0.1f, rr * 0.85f, rr * 0.6f, US_PI * 1.15f, US_PI * 1.85f, 0.6f * snowy, US_MAT_SNOW);
 			}
-			/* now and then a hedgerow tree stands up out of it */
-			if (n2 > 0.42f && !ctx->crisp) {
-				float th = rr * 5.0f;
-				float tx = x + gust_at(st, x) * th * 0.3f;
-				hl(c, x, y, tx, y - th * 0.6f, 0.3f, US_MAT_STEM);
-				float pts[2 * 17];
-				for (int k = 0; k <= 16; k++) {
-					float aa = US_TAU * k / 16;
-					float q = th * 0.42f * (1.0f + 0.1f * sinf(aa * 5.0f + x * 50.0f));
-					pts[2 * k] = tx + cosf(aa) * q;
-					pts[2 * k + 1] = y - th * 0.75f + sinf(aa) * q * 0.85f;
+		} else {
+			/* one dark band with a lumpy, leafy top; now and then a hedgerow tree rises out of it; the top
+			 * leans with the gust front and its lit rim glints with the shimmer */
+			enum { NX = 240, RUN = 40 };
+			float base = ground_y(zh) + 0.004f;
+			float tx[RUN + 2], ty[RUN + 2], pts[2 * (RUN + 3)];
+			int n = 0;
+			for (int i = 0; i <= NX; i++) {
+				float x = -0.01f + (A + 0.02f) * i / NX;
+				float gap = us_noise2(x * 9.0f, st->so + 5.0f);
+				int on = fabsf(x - gx) >= gw && gap >= -0.45f;
+				if (on) {
+					float lump = 0.6f + 0.45f * us_noise2(x * 31.0f, st->so + 2.0f) + 0.25f * fabsf(sinf(x * 160.0f + st->so));
+					/* a few hedgerow trees standing up out of it, each its own size */
+					float tree = 0.0f;
+					for (int k = 0; k < 6; k++) {
+						uint32_t th = hsh(k * 7717u + 31u);
+						float txk = (0.06f + 0.88f * (k + hf(th)) / 6.0f) * A, tw = 0.022f + 0.02f * hf(th + 1);
+						float q = (x - txk) / tw;
+						if (q * q < 1.0f && fabsf(txk - gx) > gw + tw)
+							tree = fmaxf(tree, (0.7f + 0.6f * hf(th + 2)) * sqrtf(1.0f - q * q) * (0.9f + 0.1f * sinf(x * 210.0f)));
+					}
+					float h = r0 * (2.6f * lump * us_smooth(-0.45f, -0.3f, gap) + 4.5f * tree);
+					tx[n] = x + gust_at(st, x) * h * 1.5f, ty[n] = base - 0.004f - h;
+					n++;
 				}
-				fill_span(c, pts, 16, 0.0f, hm);
-				hpoly(c, pts, 17, 0.28f, hm);
+				if (n > 0 && (!on || n == RUN + 1 || i == NX)) {
+					if (n >= 2) {
+						int m = 0;
+						for (int k = 0; k < n; k++)
+							pts[2 * m] = tx[k], pts[2 * m + 1] = ty[k], m++;
+						pts[2 * m] = tx[n - 1], pts[2 * m + 1] = base, m++;
+						pts[2 * m] = tx[0], pts[2 * m + 1] = base, m++;
+						fill_span(c, pts, m, 0.0f, hm);
+						float rv = 0.26f * (0.85f + 0.3f * st->sh * sinf(tx[0] * 40.0f + st->mclock * 3.0f));
+						hpoly(c, pts, n, snowy > 0.2f ? 0.3f + 0.4f * snowy : rv, snowy > 0.2f ? US_MAT_SNOW : hm);
+						/* a second, dimmer layer of leaves inside the mass, so it reads as a body, not a line */
+						for (int k = 0; k < n; k++)
+							pts[2 * k + 1] = ty[k] + 0.45f * (base - ty[k]) + 0.002f * sinf(tx[k] * 300.0f);
+						hpoly(c, pts, n, rv * 0.4f, hm);
+					}
+					/* carry the last point into the next run so the band stays joined */
+					if (on && i < NX) {
+						tx[0] = tx[n - 1], ty[0] = ty[n - 1];
+						n = 1;
+					} else
+						n = 0;
+				}
 			}
 		}
 	}
@@ -1938,14 +1970,18 @@ if (ctx->crisp)
 	/* ---- the brook: it meanders down to our feet holding the pale sky, running faster the harder it rains,
 	 * between low mossy banks ---- */
 	{
-		enum { NZ = 40, SEG = 5 };
+		enum { NZ = 64, SEG = 5 };
 		float wet_r = us_sat(st->wet * 1.3f - 0.1f) * (1.0f - snowy);
 		st->riv_t += dt * (0.025f + 0.11f * st->rain_amt * liquid + 0.04f * st->lvl_s);
 		float riv_v = (1.0f - st->freeze) * (0.45f + 0.55f * st->rain_amt);
 		float bl[2 * (NZ + 1)], br[2 * (NZ + 1)];
+		float bz[NZ + 1];
 		for (int i = 0; i <= NZ; i++) {
-			float z = 1.03f * i / NZ, cx = track_x(st, A, z), hw = brook_hw(z) * (0.85f + 0.15f * wet_r);
-			bl[2 * i] = cx - hw, br[2 * i] = cx + hw;
+			float z = 1.03f * powf((float)i / NZ, 1.3f), cx = track_x(st, A, z), hw = brook_hw(z) * (0.85f + 0.15f * wet_r);
+			/* each bank wanders on its own: undercut here, a gravel spit there */
+			float jl = 1.0f + 0.28f * us_noise2(z * 23.0f, 1.1f), jr = 1.0f + 0.28f * us_noise2(z * 23.0f, 8.3f);
+			bz[i] = z;
+			bl[2 * i] = cx - hw * jl, br[2 * i] = cx + hw * jr;
 			bl[2 * i + 1] = br[2 * i + 1] = ground_y(z);
 		}
 		float sky = (0.08f + 0.08f * w->daylight + 0.06f * st->lvl_s + 0.04f * st->cent_s) * (1.0f - st->freeze * 0.3f);
@@ -1957,8 +1993,8 @@ if (ctx->crisp)
 				q[2 * n] = bl[2 * i], q[2 * n + 1] = bl[2 * i + 1], n++;
 			for (int i = s1; i >= s0; i--)
 				q[2 * n] = br[2 * i], q[2 * n + 1] = br[2 * i + 1], n++;
-			float zm = 1.03f * (s0 + s1) * 0.5f / NZ;
-			float wv = st->freeze > 0.5f ? (ctx->crisp ? 0.62f : 0.3f) : (ctx->crisp ? 0.2f : sky * (0.9f - 0.5f * zm));
+			float zm = 0.5f * (bz[s0] + bz[s1]);
+			float wv = st->freeze > 0.5f ? (ctx->crisp ? 0.62f : 0.3f) : (ctx->crisp ? 0.2f : sky * (0.75f - 0.3f * zm));
 			fill_span(c, q, n, wv, st->freeze > 0.5f ? US_MAT_SNOW : US_MAT_WATER);
 		}
 		/* the banks: a lit lip on each side, mossy tufts along them */
@@ -1968,7 +2004,7 @@ if (ctx->crisp)
 			us_polyline(c, br, NZ + 1, 0.001f, 0.32f, lm);
 		} else {
 			for (int i = 2; i < NZ; i += 2) {
-				float z = 1.03f * i / NZ, mh = 0.002f + 0.012f * z;
+				float z = bz[i], mh = 0.002f + 0.012f * z;
 				for (int sd = 0; sd < 2; sd++) {
 					float x = sd ? br[2 * i] : bl[2 * i], y = bl[2 * i + 1];
 					float g = gust_at(st, x) * mh * 3.0f;
@@ -1980,6 +2016,20 @@ if (ctx->crisp)
 				}
 			}
 		}
+		/* reed and grass tussocks on both banks, leaning out over the water so the edge is never a clean line */
+		if (snowy < 0.8f)
+			for (int i = 3; i < NZ; i += 3)
+				for (int sd = 0; sd < 2; sd++) {
+					uint32_t h = hsh(i * 97u + sd * 13u + 555u);
+					if (hf(h) < 0.25f)
+						continue;
+					float z = bz[i], x = sd ? br[2 * i] : bl[2 * i], y = bl[2 * i + 1] + 0.002f * z;
+					float out = (sd ? -1.0f : 1.0f) * (0.2f + 0.5f * hf(h + 1)) * brook_hw(z);
+					reed_clump(st, c, x + out, y, (0.012f + 0.04f * hf(h + 2)) * z + 0.003f, (0.004f + 0.01f * hf(h + 3)) * z + 0.0015f,
+						   6 + (int)(6 * hf(h + 4)), h, ctx->crisp ? 0.22f : 0.0f, ctx->crisp ? 0.42f : 0.1f + 0.16f * z,
+						   US_MAT_LEAF, hf(h + 5) < 0.3f);
+				}
+
 		/* water running toward us: bright slips sliding down the current */
 		for (int k = 0; riv_v > 0.08f && k < 24; k++) {
 			float ph = k * 0.618034f + st->riv_t * (0.8f + 0.05f * k);
