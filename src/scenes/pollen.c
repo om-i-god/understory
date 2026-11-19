@@ -174,7 +174,24 @@ typedef struct {
 	int gf_state, gf_tgt;
 	float gf_x, gf_y, gf_vx, gf_tmr, gf_ph, gf_peck, gf_pcool, gf_dir, gf_look, gf_ex, gf_ey;
 	float wbloom; /* how much of the bank is in flower (season + world bloom) */
+	/* flow (core flow signals, eased into 0..1): gust leans the meadow in a front that rolls across it and
+	 * lifts the pollen clouds; ripple flutters; shimmer glints; drift is the music clock carrying the waves */
+	float fgu, fri, fsh, ffl, fdrift, fgdir;
+	float flare_t[NHEADS], fg_flare_t, lvl_f1; /* a struck clock's flare: set on the hit, eased in and out */
 } st_t;
+
+/* the gust front at x (units): a wave that rolls across the meadow with the music clock */
+static float wave_at(const st_t *st, float x)
+{
+	return 0.55f + 0.45f * sinf(x * 5.0f - st->fdrift * 4.0f);
+}
+
+/* a slow travelling sparkle for item `seed` (0..1): a few catch the light at a time and the glint moves on */
+static float spark(const st_t *st, float seed)
+{
+	float s = sinf(seed * 37.0f - st->fdrift * 5.0f);
+	return s > 0 ? s * s * s * s * s * s : 0.0f;
+}
 
 static void *create(uint32_t seed)
 {
@@ -284,30 +301,6 @@ static ev_t *new_ev(st_t *st)
 	memset(e, 0, sizeof(*e));
 	e->live = 1;
 	return e;
-}
-
-/* push every airborne thing near (cx, cy): kind 0 radially outward, kind 1 round in a curl (dir = sense) */
-static void air_push(st_t *st, float A, float cx, float cy, float R, float str, int kind, float dir)
-{
-	for (int i = 0; i < MAXP; i++) {
-		part_t *q = &st->p[i];
-		if (!q->alive)
-			continue;
-		float dx = q->x * A - cx, dy = q->y - cy, d = sqrtf(dx * dx + dy * dy);
-		if (d >= R || d < 1e-4f)
-			continue;
-		float ux = dx / d, uy = dy / d, f = 1.0f - d / R;
-		float par = 0.4f + 0.6f * q->z;
-		if (kind == 0) {
-			f *= f;
-			q->kvx += ux * str * f * par;
-			q->kvy += uy * str * f * par;
-		} else {
-			float g = sinf(US_PI * d / R); /* still at the eye, strongest mid-way */
-			q->kvx += (-uy * dir * g - ux * 0.25f * f) * str * par;
-			q->kvy += (ux * dir * g - uy * 0.25f * f) * str * par;
-		}
-	}
 }
 
 /* launch one seed (or pollen grain) from a head at (cx, cy) along angle `an` */
@@ -907,6 +900,257 @@ static int bee_spot(const st_t *st, int tgt, float *x, float *y)
 	return h->flower > 0.5f || h->seeds >= 0.1f;
 }
 
+/* ==== lush: a hedgerow on the far crest, layered drifts of bloom, and the sward ==========================
+ * Dense growth is dark-filled with a fine lit rim (Ink), so each layer hides the one behind it; the pixel
+ * looks keep solid silhouettes. Everything that stands leans in the gust front (wave_at) and flutters with
+ * the ripple. */
+
+/* an overwriting polygon fill, one span per row */
+static void fill_poly(us_canvas *c, const float *xy, int n, float v, uint8_t mat)
+{
+	if (n < 3 || n > 48)
+		return;
+	float y0 = 1e9f, y1 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, xy[2 * i + 1]);
+		y1 = fmaxf(y1, xy[2 * i + 1]);
+	}
+	int j0 = (int)floorf(y0 * c->s), j1 = (int)ceilf(y1 * c->s);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / c->s, xs[48];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			int i2 = i + 1 == n ? 0 : i + 1;
+			float ay = xy[2 * i + 1], by = xy[2 * i2 + 1];
+			if ((ay <= yc) != (by <= yc))
+				xs[k++] = (xy[2 * i] + (yc - ay) * (xy[2 * i2] - xy[2 * i]) / (by - ay)) * c->s;
+		}
+		for (int a = 1; a < k; a++)
+			for (int b = a; b > 0 && xs[b - 1] > xs[b]; b--) {
+				float tq = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = tq;
+			}
+		for (int q = 0; q + 1 < k; q += 2) {
+			int i0 = (int)ceilf(xs[q] - 0.5f), i1 = (int)floorf(xs[q + 1] - 0.5f);
+			if (i0 < 0)
+				i0 = 0;
+			if (i1 > c->w - 1)
+				i1 = c->w - 1;
+			if (i1 < i0)
+				continue;
+			memset(c->ink + (size_t)j * c->w + i0, iv, (size_t)(i1 - i0 + 1));
+			memset(c->mat + (size_t)j * c->w + i0, mat, (size_t)(i1 - i0 + 1));
+		}
+	}
+}
+
+/* an overwriting disc, one span per row */
+static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t mat)
+{
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	float rr = r * c->s, cx = x * c->s, cy = y * c->s;
+	if (!(rr > 0) || rr > 4096)
+		return;
+	int j0 = (int)floorf(cy - rr), j1 = (int)ceilf(cy + rr);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	for (int j = j0; j <= j1; j++) {
+		float dy = j + 0.5f - cy, q2 = rr * rr - dy * dy;
+		if (q2 <= 0)
+			continue;
+		float hw = sqrtf(q2);
+		int a = (int)ceilf(cx - hw - 0.5f), b = (int)floorf(cx + hw - 0.5f);
+		if (a < 0)
+			a = 0;
+		if (b > c->w - 1)
+			b = c->w - 1;
+		if (a > b)
+			continue;
+		memset(c->ink + (size_t)j * c->w + a, iv, (size_t)(b - a + 1));
+		memset(c->mat + (size_t)j * c->w + a, mat, (size_t)(b - a + 1));
+	}
+}
+
+static void wpoly(us_canvas *c, const float *xy, int n, float v, uint8_t m)
+{
+	for (int i = 0; i + 1 < n; i++)
+		wline(c, xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3], v, m);
+}
+
+/* where each band of growth stands: 0 under the far hedgerow, 1 just behind the ground line, 2 the near floor */
+static float row_y(int row, float xf)
+{
+	return row == 0 ? hill_y(1, xf) + 0.014f : row == 1 ? ground_y(xf) - 0.014f : ground_y(xf) + 0.036f;
+}
+
+/* round trees on the far crest and a hedgerow of shrubs along the nearer one, hawthorn and dog-rose in flower */
+static void hedgerow(const st_t *st, us_canvas *c, int crisp, float A, float dens, float lean, float glow, float bloom,
+		     float autumn, float winter)
+{
+	float t = st->fdrift;
+	uint8_t lm = autumn > 0.55f ? US_MAT_EARTH : (winter > 0.55f ? US_MAT_STEM : US_MAT_LEAF);
+	float fillv = crisp ? 0.1f : 0.03f, rimv = us_sat((crisp ? 0.36f : 0.3f) * (0.65f + 0.45f * glow));
+	/* far trees: a dark rounded crown of a few lobes over a short trunk */
+	for (int k = 0; k < NHILLT; k++) {
+		float xf = st->hill_tx[k], ts = st->hill_ts[k];
+		float gy0 = hill_y(0, xf) + 0.002f, tx = xf * A, rr = 0.013f * ts;
+		float sway = 0.002f * us_noise2(t * 0.3f, k * 3.0f) + 0.01f * lean * wave_at(st, tx);
+		wline(c, tx, gy0, tx + sway * 0.5f, gy0 - rr, rimv * 0.8f, US_MAT_EARTH);
+		float lx[3] = {0.0f, -0.6f, 0.6f}, ly[3] = {1.8f, 1.3f, 1.3f}, lr[3] = {0.8f, 0.55f, 0.55f};
+		for (int b = 0; b < 3; b++)
+			fill_disc(c, tx + sway + lx[b] * rr, gy0 - ly[b] * rr, lr[b] * rr, fillv, lm);
+		for (int b = 0; b < 3; b++)
+			us_arc(c, tx + sway + lx[b] * rr, gy0 - ly[b] * rr, lr[b] * rr, US_PI * 1.05f, US_PI * 1.95f, crisp ? 0.004f : 0.0011f,
+			       rimv, lm);
+	}
+	/* the hedgerow: overlapping leafy masses along crest 1, blossom on their crowns */
+	int n = 9 + (int)(10.0f * dens);
+	for (int i = 0; i < n; i++) {
+		float h0 = hash1(i * 12.7f + 3.1f), h1 = hash1(i * 7.3f + 9.9f), h2 = hash1(i * 3.9f + 1.7f);
+		float u = (i + 0.15f + 0.7f * h0) / n;
+		float gx = u * A, gy = hill_y(1, u) + 0.006f;
+		float R = (0.024f + 0.02f * h1) * (1.0f - 0.25f * winter);
+		float lw = lean * 0.6f * wave_at(st, gx);
+		int nb = 4 + (int)(3 * h2);
+		float cx[7], cy[7], cr[7];
+		for (int b = 0; b < nb; b++) {
+			float f = (b + 0.5f) / nb - 0.5f, hb = 1.0f - 2.2f * f * f;
+			cr[b] = R * (0.5f + 0.35f * hash1(i * 5.1f + b * 1.3f)) * (0.8f + 0.3f * hb);
+			cx[b] = gx + f * R * 2.6f + lw * R * hb * 1.5f;
+			cy[b] = gy - R * (0.3f + 0.8f * hb * hash1(i * 2.3f + b * 4.1f) + 0.2f);
+		}
+		for (int b = 0; b < nb; b++)
+			fill_disc(c, cx[b], cy[b], cr[b], fillv, lm);
+		fill_disc(c, gx, gy - R * 0.15f, R * 0.95f, fillv, lm);
+		uint8_t bm = h2 < 0.5f ? US_MAT_ACCENT : US_MAT_BLOOM; /* hawthorn white or dog-rose pink */
+		float blos = bloom * (1.0f - autumn) * (0.6f + 0.4f * h0);
+		for (int b = 0; b < nb; b++) {
+			enum { NS = 9 };
+			float pl[2 * NS];
+			for (int k = 0; k < NS; k++) {
+				float an = US_PI * (1.1f + 0.8f * k / (NS - 1));
+				float rk = cr[b] * (1.0f + ((k & 1) ? 0.07f : -0.03f));
+				pl[2 * k] = cx[b] + cosf(an) * rk, pl[2 * k + 1] = cy[b] + sinf(an) * rk;
+			}
+			if (crisp) {
+				for (int k = 0; k + 1 < NS; k++)
+					us_line(c, pl[2 * k], pl[2 * k + 1], pl[2 * k + 2], pl[2 * k + 3], 0.003f, rimv, lm);
+			} else
+				wpoly(c, pl, NS, rimv, lm);
+			if (blos > 0.15f) /* blossom sprinkled over the crown, glinting as the shimmer passes */
+				for (int k = 1; k < NS - 1; k += crisp ? 3 : 2) {
+					float gl = st->fsh * spark(st, i * 0.37f + b * 0.11f + k * 0.053f);
+					float bv = us_sat((0.45f + 0.3f * glow) * blos + 0.5f * gl);
+					us_disc(c, pl[2 * k], pl[2 * k + 1] + cr[b] * 0.08f, crisp ? 0.003f : 0.0016f + 0.0008f * (k & 2), bv, bm);
+				}
+		}
+	}
+}
+
+/* a band of tussocky grass: irregular clumps of pointed blades, filled dark, the tips rimmed */
+static void sward(const st_t *st, us_canvas *c, int crisp, int row, float A, float dens, float wind, float lean, float glow,
+		  float autumn, float winter)
+{
+	if (winter > 0.85f)
+		return;
+	static const float HG[3] = {0.012f, 0.022f, 0.042f}, NT[3] = {90.0f, 110.0f, 80.0f};
+	float hgt = HG[row] * (0.75f + 0.4f * dens) * (1.0f - 0.6f * winter);
+	int ntip = (int)(NT[row] * (0.7f + 0.6f * dens));
+	uint8_t m = autumn > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
+	float fillv = crisp ? 0.1f : 0.02f + 0.01f * row, rimv = us_sat((crisp ? 0.36f : 0.18f + 0.07f * row) * (0.65f + 0.45f * glow));
+	float t = st->fdrift;
+	enum { CH = 9 };
+	for (int c0 = 0; c0 < ntip; c0 += CH) {
+		int c1 = c0 + CH < ntip ? c0 + CH : ntip;
+		float pts[2 * 40], rim[2 * 24];
+		int n = 0, nr = 0;
+		for (int k = c0; k <= c1; k++) {
+			float h = hash1(k * 1.37f + row * 11.1f);
+			float u = (float)k / ntip;
+			float gx = u * A, gy = row_y(row, u);
+			float clump = 0.5f + 0.5f * us_noise2(u * 14.0f + row * 5.0f, 7.7f);
+			float notch = hgt * (0.1f + 0.35f * clump * hash1(k * 2.9f + row));
+			pts[2 * n] = gx, pts[2 * n + 1] = gy - notch, n++;
+			rim[2 * nr] = gx, rim[2 * nr + 1] = gy - notch, nr++;
+			if (k == c1)
+				break;
+			float um = (k + 0.25f + 0.5f * h) / ntip;
+			float tx = um * A, ty = row_y(row, um);
+			float th = hgt * (0.3f + 1.1f * clump) * (0.55f + 0.6f * hash1(k * 5.3f + row * 2.0f));
+			float ln = us_noise2(tx * 1.7f - t * 0.6f, 40.0f + row * 3.0f) * (0.08f + 0.3f * wind) + 2.2f * lean * wave_at(st, tx) +
+				   0.4f * st->fri * sinf(t * 9.0f + tx * 6.0f) + (h - 0.5f) * 0.5f;
+			pts[2 * n] = tx + ln * th, pts[2 * n + 1] = ty - th, n++;
+			rim[2 * nr] = pts[2 * n - 2], rim[2 * nr + 1] = pts[2 * n - 1], nr++;
+		}
+		float cover = row == 2 ? 1.03f : 0.0f;
+		for (int k = c1; k >= c0 && n < 40; k -= 2) {
+			float u = (float)k / ntip;
+			pts[2 * n] = u * A, pts[2 * n + 1] = row == 2 ? cover : row_y(row, u) + 0.012f, n++;
+		}
+		if (n < 40 && ((c1 - c0) & 1)) {
+			float u = (float)c0 / ntip;
+			pts[2 * n] = u * A, pts[2 * n + 1] = row == 2 ? cover : row_y(row, u) + 0.012f, n++;
+		}
+		if (!crisp || row == 0)
+			fill_poly(c, pts, n, fillv, m);
+		if (crisp) {
+			for (int k = 0; k + 1 < nr; k++)
+				us_line(c, rim[2 * k], rim[2 * k + 1], rim[2 * k + 2], rim[2 * k + 3], 0.003f, rimv, m);
+		} else
+			wpoly(c, rim, nr, rimv, m);
+	}
+}
+
+/* a drift of wildflowers along a band: patches of one kind at a time (poppies, buttercups, cornflowers, ox-eye
+ * daisies), each a head on a short stem leaning in the gust front */
+static void bloom_drift(const st_t *st, us_canvas *c, int crisp, int row, float A, float dens, float wind, float lean,
+			float glow, float bloom, float winter)
+{
+	if (winter > 0.7f || bloom < 0.05f)
+		return;
+	float t = st->fdrift;
+	int n = (int)((row ? 210.0f : 150.0f) * (0.45f + 0.8f * dens));
+	static const uint8_t MAT[4] = {US_MAT_BLOOM, US_MAT_LIGHT, US_MAT_WATER, US_MAT_ACCENT};
+	for (int k = 0; k < n; k++) {
+		float h0 = hash1(k * 4.17f + row * 13.3f), h1 = hash1(k * 9.71f + row * 3.3f), h2 = hash1(k * 1.93f + row * 7.7f);
+		float u = (k + h0) / n;
+		float patch = us_smooth(-0.3f, 0.35f, us_noise2(u * 4.5f + row * 3.0f, 2.2f));
+		if (h1 > patch * bloom * (1.0f - winter))
+			continue;
+		int sp = (int)((us_noise2(u * 1.7f + row * 7.0f, 5.5f) * 0.5f + 0.5f) * 4.0f);
+		sp = sp < 0 ? 0 : sp > 3 ? 3 : sp;
+		float x0 = u * A, gy = row_y(row, u) + 0.002f + (row ? 0.008f * h2 : 0.004f * h2);
+		float H = (row ? 0.014f + 0.016f * h2 : 0.008f + 0.008f * h2);
+		float sw = us_noise2(x0 * 1.5f - t * 0.5f, k * 0.37f) * (0.06f + 0.25f * wind) + 2.0f * lean * wave_at(st, x0) +
+			   0.5f * st->fri * sinf(t * 8.0f + x0 * 7.0f + k);
+		float hx = x0 + sw * H, hy = gy - H;
+		if (crisp)
+			us_line(c, x0, gy, hx, hy, 0.002f, 0.3f, US_MAT_STEM);
+		else
+			wline(c, x0, gy, hx, hy, 0.3f + 0.1f * row, US_MAT_STEM);
+		float r = (row ? 0.0046f : 0.0028f) * (0.8f + 0.45f * h1);
+		float gl = st->fsh * spark(st, h0 + row * 0.5f);
+		float v = us_sat((0.55f + 0.35f * glow) * (0.6f + 0.4f * bloom) + 0.4f * gl);
+		if (crisp) {
+			us_point(c, hx, hy, 0.003f, v, MAT[sp]);
+			continue;
+		}
+		us_disc(c, hx, hy, r, v, MAT[sp]);
+		if (row) /* a ring of petals round the head */
+			us_ring(c, hx, hy, r * 1.6f, 0.0012f, v * 0.7f, MAT[sp]);
+		if (row && sp != 1) /* an eye: dark in the poppy and the cornflower, gold in the daisy */
+			us_point(c, hx, hy, r * 0.45f, sp == 3 ? 0.85f : 0.15f, sp == 3 ? US_MAT_LIGHT : US_MAT_EARTH);
+	}
+}
+
 static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 {
 	st_t *st = sp;
@@ -1028,10 +1272,16 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	}
 
 	/* ---- audio shaping ---- */
-	st->bass_s = us_approach(st->bass_s, us_sat(0.7f * a->sub + 0.5f * a->bass + 0.3f * a->kick), 0.6f, rdt);
+	st->fgu = us_sat((a->gust - 0.06f) * 1.06f);
+	st->fri = us_sat((a->ripple - 0.06f) * 1.06f);
+	st->fsh = us_sat((a->shimmer - 0.06f) * 1.5f);
+	st->ffl = us_sat((a->flow - 0.06f) * 1.1f);
+	st->fdrift = (float)fmod(a->drift, 10000.0);
+	st->fgdir = a->gust_dir;
+	st->bass_s = us_approach(st->bass_s, us_sat(0.7f * a->sub + 0.5f * a->bass + 0.3f * st->fgu), 0.6f, rdt);
 	st->high_s = us_approach(st->high_s, us_sat(0.8f * a->high + 0.6f * a->air), 0.35f, rdt);
 	st->lvl_s = us_approach(st->lvl_s, a->level, 1.0f, rdt);
-	float wind = us_sat(0.25f * w->wind + 0.5f * st->lvl_s);
+	float wind = us_sat(0.25f * w->wind + 0.35f * st->lvl_s + 0.45f * st->ffl);
 	st->wind_t += dt * (0.2f + wind);
 	st->swirl_t += dt * (0.05f + 0.12f * st->bass_s);
 
@@ -1041,14 +1291,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		float v = a->bands[b];
 		st->bslow[b] = us_approach(st->bslow[b], v, 0.6f, rdt);
 		float d = us_sat((v - st->bslow[b]) * 3.0f);
-		st->bdev[b] = us_approach(st->bdev[b], d, d > st->bdev[b] ? 0.05f : 0.35f, rdt);
+		st->bdev[b] = us_approach(st->bdev[b], d, d > st->bdev[b] ? 0.15f : 0.4f, rdt);
 	}
 	{
 		float h = 0; /* hats / shakers: the top bands' flux */
 		for (int b = 23; b <= 28; b++)
 			h += st->bdev[b];
 		h = us_sat(h / 6.0f * 1.6f);
-		st->hat = us_approach(st->hat, h, h > st->hat ? 0.03f : 0.22f, rdt);
+		st->hat = us_approach(st->hat, h, h > st->hat ? 0.12f : 0.3f, rdt);
 	}
 	st->lowmid_s = us_approach(st->lowmid_s, a->lowmid, 0.5f, rdt);
 	st->air_s = us_approach(st->air_s, a->air, 0.35f, rdt);
@@ -1057,7 +1307,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* brightness of the music = height of the sun: brighter mixes stand the light shafts up */
 	st->slant = us_approach(st->slant, 0.52f - 0.3f * a->centroid, 4.0f, rdt);
 	/* loudness is the light (quick) and how full the air is (slow) */
-	st->lvl_f = us_approach(st->lvl_f, a->level, 0.5f, rdt);
+	st->lvl_f1 = us_approach(st->lvl_f1, a->level, 0.25f, rdt); /* two stages: the light never jolts */
+	st->lvl_f = us_approach(st->lvl_f, st->lvl_f1, 0.3f, rdt);
 	st->lvl_slow = us_approach(st->lvl_slow, a->level, 2.5f, rdt);
 	float glow = 0.4f + 0.85f * st->lvl_f;
 	st->stream_t += dt * (0.4f + wind);
@@ -1067,24 +1318,21 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	for (int i = 0; i < MAXP; i++)
 		st->nseed_air += st->p[i].alive && st->p[i].kind == K_SEED;
 	st->seed_lim = 45 + (int)(80.0f * dens);
-	if (a->kick_hit) {
-		st->thump_v += 17.0f * a->kick;
-		st->bough_v += 10.0f * a->kick;
-	}
 	st->kick_prev = a->kick;
 	{
-		float sdt = rdt > 0.05f ? 0.05f : rdt;
-		const float wt = US_TAU * 2.8f, wb = US_TAU * 1.6f, wg = US_TAU * 1.3f;
-		st->thump_v += (-wt * wt * st->thump - 2.0f * 0.3f * wt * st->thump_v) * sdt;
-		st->thump += st->thump_v * sdt;
-		st->bough_v += (-wb * wb * st->bough - 2.0f * 0.22f * wb * st->bough_v) * sdt;
-		st->bough += st->bough_v * sdt;
-		st->gust_v += (-wg * wg * st->gust - 2.0f * 0.28f * wg * st->gust_v) * sdt;
-		st->gust += st->gust_v * sdt;
-		st->gust = us_clampf(st->gust, -1.5f, 1.5f);
-		for (int i = 0; i < NHEADS; i++)
-			st->flare[i] = us_sat(st->flare[i] - rdt / 0.1f);
-		st->fg_flare = us_sat(st->fg_flare - rdt / 0.11f);
+		/* the gust (kick + low end) presses the meadow and heaves the bough; the ripple (snare + mids) is the
+		 * sideways flutter; both are the core springs, so everything leans and recovers with momentum */
+		float gd = 0.75f + 0.25f * st->fgdir;
+		st->thump = 0.35f * st->fgu;
+		st->bough = 0.22f * st->fgu * gd + 0.06f * st->fri * sinf(t * 5.0f);
+		st->gust = (0.9f * st->fgu * gd + 0.7f * st->fri * sinf(t * 4.3f)) * 1.2f;
+		/* a struck clock flares: eased in (~0.1 s) and out (~0.6 s), never a blink */
+		for (int i = 0; i < NHEADS; i++) {
+			st->flare_t[i] *= expf(-rdt / 0.45f);
+			st->flare[i] = us_approach(st->flare[i], st->flare_t[i], 0.1f, rdt);
+		}
+		st->fg_flare_t *= expf(-rdt / 0.5f);
+		st->fg_flare = us_approach(st->fg_flare, st->fg_flare_t, 0.1f, rdt);
 	}
 	if (a->kick_hit || a->snare_hit)
 		st->since_drum = 0;
@@ -1096,9 +1344,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		st->sage = 0, st->sstr = 0.6f + 0.4f * us_sat(a->snare);
 	if (a->hat_hit)
 		st->hage = 0;
-	/* each drum answers with a quick, clean gesture that is over in about a tenth of a second */
-	float kp = st->kstr * us_sat(1.0f - st->kage / 0.085f), snp = st->sstr * us_sat(1.0f - st->sage / 0.11f);
-	float hat = us_sat(1.0f - st->hage / 0.09f);
+	/* each drum answers through the flow: the gust swells the clocks and presses the stems, the ripple
+	 * flutters them sideways, the shimmer glints; the hits themselves only strip seeds or startle a visitor */
+	float kp = 0.6f * st->fgu, snp = 0.5f * st->fri;
+	float hat = st->fsh;
 
 	/* ---- kick: a puff of wind strikes one clock and strips a ring of its seeds ---- */
 	if (kick_hit && st->inited > 1) {
@@ -1123,7 +1372,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		if (fg) {
 			cx = st->fg_hx, cy = st->fg_hy, cr = 0.1f;
 			nb = 6 + (int)(4.0f * a->kick);
-			st->fg_flare = 1.0f;
+			st->fg_flare_t = 1.0f;
 			st->fg_seeds = us_sat(st->fg_seeds - nb * 0.6f / FGN);
 		} else if (best >= 0) {
 			head_t *h = &st->hd[best];
@@ -1136,7 +1385,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				nb = nb < have ? nb : have;
 				h->seeds = us_sat(h->seeds - nb / 34.0f);
 			}
-			st->flare[best] = 1.0f;
+			st->flare_t[best] = 1.0f;
 			st->last_kick_head = best;
 		} else
 			cx = cy = cr = 0, nb = -1;
@@ -1149,7 +1398,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float spd = str * us_randr(&st->rng, 0.5f, 0.8f) * (fg ? 1.4f : 1.0f);
 				launch(st, A, cx, cy, an, cr * 0.8f, spd, fg ? 0.82f : 0.4f, fg ? 1.0f : 0.8f, kind);
 			}
-			air_push(st, A, cx, cy, fg ? 0.5f : 0.36f, 0.6f * str, 0, 0);
 		}
 	}
 
@@ -1166,7 +1414,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			if (i != st->last_kick_head && h->top != 0 && sc > bs)
 				bs = sc, best = i;
 		}
-		st->gust_v += dir * 4.0f * str;
 		st->gust_dir = dir;
 		if (best >= 0) {
 			head_t *h = &st->hd[best];
@@ -1181,12 +1428,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			for (int k = 0; k < nb; k++)
 				launch(st, A, h->hx, h->hy, base + us_randn(&st->rng) * 0.45f, cr * 0.7f,
 				       str * us_randr(&st->rng, 0.5f, 0.9f), 0.35f, 0.85f, kind);
-			st->flare[best] = 0.8f;
+			st->flare_t[best] = 0.8f;
 			ev_t *e = new_ev(st);
 			e->kind = 1, e->dir = dir, e->str = str, e->r0 = 0.2f;
 			e->x = us_clampf(h->hx + dir * 0.12f, 0.1f, A - 0.1f);
 			e->y = us_clampf(h->hy - 0.17f, 0.15f, 0.7f);
-			air_push(st, A, e->x, e->y, 0.32f, 0.8f * str, 1, dir);
 		}
 	}
 
@@ -1335,7 +1581,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float xx = x0 + off + bdx * (yy + 0.02f);
 			float e = fabsf(off) / (wdt * 0.5f + 1e-4f);
 			float tw = 0.5f + 0.5f * sinf(t * (0.8f + 1.6f * h2) + h1 * 40.0f);
-			float sel = hash1(h1 * 91.7f + st->hat_n * 3.17f) < 0.5f ? 1.0f : 0.0f; /* a fresh half on each hit */
+			float sel = spark(st, h1 * 0.917f + k * 0.31f); /* the glint travels through the shaft */
 			float fade = us_sat(u * 8.0f) * us_sat((1.0f - u) * 4.0f);
 			float vv = mb * us_sat(1.0f - e * e) * fade * (0.18f + 0.3f * tw * tw + 1.4f * mh * sel);
 			if (vv < 0.03f || (ctx->crisp && vv < 0.12f))
@@ -1463,9 +1709,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	}
 
 	/* ---- the meadow: a distant row of small clocks, the ground line, grass, and a textured floor ---- */
-	/* snare gusts whip everything sideways (and spring back); kicks press the heads down for a moment */
-	float lean = 0.06f * st->gust + 0.35f * st->gust_dir * snp;
-	float dip = 0.2f * st->thump + 2.3f * kp;
+	/* the gust front leans everything downwind and presses the heads (each plant takes it as the wave rolls
+	 * past, see wave_at); the ripple flutters them */
+	float lean = 0.14f * st->gust;
+	float dip = 0.2f * st->thump + 0.9f * kp;
+	(void)snp;
 	{
 		/* soft rolling hills far behind the meadow: two crest lines, the nearer one shaded with a fine stipple
 		 * below it, and a few round trees standing on the far crest (Ink looks only: at pixel resolution the
@@ -1493,28 +1741,18 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					float y0 = hill_y(1, xf) + 0.003f + 0.05f * u * u;
 					us_point(c, xf * A, y0, 0.0008f, hv * 0.55f * (1.0f - u), US_MAT_EARTH);
 				}
-			for (int k = 0; k < NHILLT; k++) {
-				float xf = st->hill_tx[k], ts = st->hill_ts[k];
-				float gy0 = hill_y(0, xf) + 0.002f;
-				float tx = xf * A, rr = 0.012f * ts, sway = 0.0012f * us_noise2(st->wind_t * 0.3f, k * 3.0f);
-				if (ctx->crisp) {
-					us_line(c, tx, gy0, tx, gy0 - rr, 0.002f, 0.22f, US_MAT_EARTH);
-					us_point(c, tx + sway, gy0 - rr * 1.7f, rr * 0.9f, 0.24f, US_MAT_LEAF);
-					continue;
-				}
-				wline(c, tx, gy0, tx + sway * 0.5f, gy0 - rr * 1.0f, hv, US_MAT_EARTH);
-				/* a billowing crown: three lobes, drawn as their sunlit tops */
-				us_arc(c, tx + sway, gy0 - rr * 1.75f, rr * 0.75f, US_PI * 1.05f, US_PI * 1.95f, 0.0011f, hv * 1.1f, US_MAT_LEAF);
-				us_arc(c, tx + sway - rr * 0.6f, gy0 - rr * 1.25f, rr * 0.5f, US_PI * 0.8f, US_PI * 1.6f, 0.0011f, hv, US_MAT_LEAF);
-				us_arc(c, tx + sway + rr * 0.6f, gy0 - rr * 1.25f, rr * 0.5f, US_PI * 1.4f, US_PI * 2.2f, 0.0011f, hv, US_MAT_LEAF);
-				wline(c, tx + sway - rr * 0.95f, gy0 - rr * 1.05f, tx + sway + rr * 0.95f, gy0 - rr * 1.05f, hv * 0.5f, US_MAT_LEAF);
-			}
 		}
+		float bloom_now = us_sat(0.25f + 0.7f * w->bloom + 0.45f * us_world_season_w(w, 1) + 0.2f * us_world_season_w(w, 0)) *
+				  (1.0f - winter);
+		/* far trees and the flowering hedgerow, then the first band of grass and its drift of bloom */
+		hedgerow(st, c, ctx->crisp, A, dens, lean, glow, bloom_now, autumn, winter);
+		sward(st, c, ctx->crisp, 0, A, dens, wind, lean, glow, autumn, winter);
+		bloom_drift(st, c, ctx->crisp, 0, A, dens, wind, lean, glow, bloom_now, winter);
 		/* far clocks: tiny, dim, swaying slowly; they catch the light with everything else */
 		float bv = (0.2f + 0.1f * day) * glow * (1.0f - 0.7f * winter);
 		for (int k = 0; k < NBACK; k++) {
 			float xf = st->bk_x[k], x0 = xf * A, gy = ground_y(xf) - 0.012f, H = st->bk_h[k];
-			float sw = (0.03f + 0.05f * wind) * us_noise2(st->wind_t * 0.3f, k * 3.7f) + 0.03f * lean;
+			float sw = (0.03f + 0.05f * wind) * us_noise2(st->wind_t * 0.3f, k * 3.7f) + 0.06f * lean * wave_at(st, x0);
 			float hx = x0 + sw, hy = gy - H, r = st->bk_r[k];
 			if (ctx->crisp) {
 				us_line(c, x0, gy, hx, hy, 0.002f, bv * 0.8f, US_MAT_STEM);
@@ -1530,6 +1768,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				wline2(c, hx, hy, hx + cosf(an) * r, hy + sinf(an) * r * 0.9f, bv * 0.5f, bv, US_MAT_ACCENT);
 			}
 		}
+		/* the second band, just behind the ground line, with its own drift */
+		sward(st, c, ctx->crisp, 1, A, dens, wind, lean, glow, autumn, winter);
+		bloom_drift(st, c, ctx->crisp, 1, A, dens, wind, lean, glow, bloom_now, winter);
 		float pts[2 * 65];
 		for (int i = 0; i <= 64; i++) {
 			float xf = i / 64.0f;
@@ -1553,31 +1794,35 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		int nb = (int)(NBLADE * (0.4f + 0.6f * dens) * (1.0f - 0.6f * winter));
 		for (int b = 0; b < nb; b++) {
 			float xf = st->blade_x[b], x0 = xf * A, gy = ground_y(xf), h = st->blade_h[b];
+			float wv = wave_at(st, x0);
 			float sw = (us_noise2(x0 * 1.5f - st->wind_t * 0.5f, st->blade_ph[b]) * 0.6f + 0.3f) * (0.2f + 0.8f * wind) +
-				   1.4f * kp * (0.5f + st->blade_ph[b] * 0.05f) + 0.3f * st->thump + 2.0f * lean;
+				   (1.0f * kp + 0.3f * st->thump + 2.0f * lean) * wv;
 			float bp[8];
 			for (int q = 0; q < 4; q++) {
 				float u = q / 3.0f;
 				bp[2 * q] = x0 + sw * h * u * u;
-				bp[2 * q + 1] = gy - h * u * (1.0f - 0.3f * kp);
+				bp[2 * q + 1] = gy - h * u * (1.0f - 0.15f * kp * wv);
 			}
 			for (int q = 0; q < 3; q++)
 				wline(c, bp[2 * q], bp[2 * q + 1], bp[2 * q + 2], bp[2 * q + 3], 0.3f, gm);
 		}
+		/* the near floor: a deep band of tussocks, then the tufts rooted down in it */
+		sward(st, c, ctx->crisp, 2, A, dens, wind, lean, glow, autumn, winter);
 		/* near tufts rooted down in the floor: taller, a little brighter, leaning with the same wind */
 		int nt = (int)(NTUFT * (0.35f + 0.65f * dens) * (1.0f - 0.5f * winter));
 		for (int b = 0; b < nt; b++) {
 			float xf = st->tf_x[b], x0 = xf * A, gy = ground_y(xf);
 			float y0 = gy + 0.01f + (1.02f - gy) * st->tf_y[b], h = st->tf_h[b] * (0.8f + 0.5f * st->tf_y[b]);
+			float wv = wave_at(st, x0);
 			float sw = (us_noise2(x0 * 1.2f - st->wind_t * 0.6f, st->tf_ph[b]) * 0.7f + 0.35f) * (0.25f + 0.8f * wind) +
-				   1.6f * kp + 0.3f * st->thump + 2.4f * lean;
+				   (1.1f * kp + 0.3f * st->thump + 2.4f * lean) * wv;
 			float v = (ctx->crisp ? 0.16f : 0.22f) + 0.12f * st->tf_y[b];
 			for (int bl = 0; bl < 3; bl++) {
 				float spread = (bl - 1) * 0.35f, hh = h * (1.0f - 0.25f * (bl != 1));
 				float px = x0 + bl * 0.003f, py = y0;
 				for (int q = 1; q <= 3; q++) {
 					float u = q / 3.0f;
-					float nx = x0 + bl * 0.003f + (sw + spread) * hh * u * u * 0.8f, ny = y0 - hh * u * (1.0f - 0.3f * kp);
+					float nx = x0 + bl * 0.003f + (sw + spread) * hh * u * u * 0.8f, ny = y0 - hh * u * (1.0f - 0.15f * kp * wv);
 					if (ctx->crisp)
 						us_line(c, px, py, nx, ny, 0.002f, v, gm);
 					else
@@ -1601,7 +1846,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				}
 				float xf = wd->x, x0 = xf * A, gy = ground_y(xf) + wd->d;
 				float sw = (us_noise2(x0 * 1.5f - st->wind_t * 0.5f, wd->ph) * 0.6f + 0.25f) * (0.1f + 0.3f * wind) * 0.5f +
-					   0.5f * kp * (0.6f + 0.4f * sinf(wd->ph)) + 0.1f * st->thump + 0.8f * lean;
+					   (0.4f * kp * (0.6f + 0.4f * sinf(wd->ph)) + 0.1f * st->thump + 0.8f * lean) * wave_at(st, x0);
 				wd->load = us_approach(wd->load, 0.0f, 0.6f, dt);
 				wild_draw(c, ctx->crisp, wd, x0, gy, sw, dip, st->wbloom, autumn, winter, glow, t);
 			}
@@ -1631,20 +1876,21 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		float xf = h->x, x0 = xf * A, gy = ground_y(xf);
 		float H = h->h * (1.0f - 0.4f * winter);
 		float fl = st->flare[i];
+		float hw = wave_at(st, x0);
 		float sw = (us_noise2(st->wind_t * 0.4f, h->ph) * 0.8f + 0.3f) * (0.04f + 0.12f * wind + 0.06f * st->high_s) +
-			   0.15f * (kp + 0.3f * st->thump) * (0.6f + 0.4f * sinf(h->ph)) + /* a kick shudders up through the stems */
-			   0.35f * lean * (0.8f + 0.2f * sinf(h->ph * 3.0f));       /* a snare gust bends them over */
+			   0.15f * (kp + 0.3f * st->thump) * (0.6f + 0.4f * sinf(h->ph)) * hw + /* the gust presses through the stems */
+			   0.35f * lean * (0.8f + 0.2f * sinf(h->ph * 3.0f)) * hw;       /* and bends them over as it rolls past */
 		/* every head listens to its own band, low on the left to high on the right; its clock fluffs out (or
 		 * its petals open) when that band rises above its usual level */
 		float bd = st->bdev[3 + i * 24 / (NHEADS - 1)];
-		float hx = x0 + sw * H, hy = gy - H + 0.011f * dip * (H / 0.2f);
+		float hx = x0 + sw * H, hy = gy - H + 0.011f * dip * hw * (H / 0.2f);
 		h->hx = hx;
 		h->hy = hy;
 		float sp[8];
 		for (int q = 0; q < 4; q++) {
 			float u = q / 3.0f;
 			sp[2 * q] = x0 + sw * H * u * u;
-			sp[2 * q + 1] = gy - H * u + 0.011f * dip * (H / 0.2f) * u;
+			sp[2 * q + 1] = gy - H * u + 0.011f * dip * hw * (H / 0.2f) * u;
 		}
 		us_polyline(c, sp, 4, ctx->crisp ? 0.002f : 0.0013f, 0.45f, US_MAT_STEM);
 		/* dandelion leaves: a low rosette of toothed blades at the foot of the stem */
@@ -1702,7 +1948,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				for (int k = 0; k < keep; k++) {
 					float ang = US_TAU * (k * 0.618034f) + h->ph * 0.1f + sw * 2.0f;
 					float ux = cosf(ang), uy = sinf(ang) * 0.92f;
-					float spk = hash1(k * 7.1f + i * 3.3f + st->hat_n * 1.37f) < 0.3f ? hat : 0.0f;
+					float spk = hat * spark(st, k * 0.071f + i * 0.33f);
 					us_point(c, hx + ux * cr, hy + uy * cr, 0.003f, us_sat(0.65f * gl + spk),
 						 spk > 0.4f ? US_MAT_LIGHT : US_MAT_ACCENT);
 				}
@@ -1723,8 +1969,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float tilt = atan2f(ux / pl, -uy / pl);
 				pappus(c, 0, ex - ux / pl * 0.003f, ey - uy / pl * 0.003f, rr * 0.42f * (0.6f + 0.4f * pl), tilt,
 				       k * 1.3f, us_sat(hv), US_MAT_ACCENT, 8);
-				if (hat > 0.05f && zz > -0.2f && hash1(k * 7.1f + i * 3.3f + st->hat_n * 1.37f) < 0.22f)
-					us_point(c, hx + ux * rr, hy + uy * rr, 0.0016f, us_sat(hat * 0.9f), US_MAT_ACCENT);
+				float spk = hat * spark(st, k * 0.071f + i * 0.33f);
+				if (spk > 0.03f && zz > -0.2f)
+					us_point(c, hx + ux * rr, hy + uy * rr, 0.0016f, us_sat(spk * 0.9f), US_MAT_ACCENT);
 			}
 			us_disc(c, hx, hy, cr * 0.12f, 0.6f, US_MAT_EARTH);
 			/* notes (and strong thermals) blow the odd seed free */
@@ -1762,7 +2009,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	float breeze = 0.008f + 0.025f * wind;
 	float sflow = 0.016f + 0.035f * wind; /* the currents run faster than the free air */
 	float light = (0.45f + 0.55f * day) * (0.75f + 0.25f * st->high_s) * glow;
-	float kdec = expf(-rdt / 0.12f);     /* puff / gust impulses die away fast */
+	float kdec = expf(-rdt / 0.45f);     /* a launched seed glides out and slows into the air */
+	/* the gust lifts the clouds and carries them downwind in a front that rolls across the frame; the ripple
+	 * stirs them up and down; gust_dir leans the push */
+	float gpush = 0.07f * st->fgu * (0.7f + 0.3f * st->fgdir), glift = 0.035f * st->fgu, rstir = 0.022f * st->fri;
+	float gph = st->fdrift * 4.0f, rph = st->fdrift * 6.0f;
 	if (!ctx->crisp)
 		c->blend = US_BLEND_ADD;
 	for (int i = 0; i < MAXP; i++) {
@@ -1789,8 +2040,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		case K_THISTLE: fall = 0.007f; buoy = 0.85f; break;
 		default: fall = 0.006f; buoy = 1.0f; break;
 		}
-		float tvx = (fvx + breeze * (0.6f + 0.4f * q->seedv)) * par;
-		float tvy = (fvy + fall - lift * buoy) * par;
+		float gw = 0.55f + 0.45f * sinf(X * 5.0f - gph);
+		float tvx = (fvx + breeze * (0.6f + 0.4f * q->seedv) + gpush * gw) * par;
+		float tvy = (fvy + fall - lift * buoy - glift * buoy * gw + rstir * sinf(X * 7.0f + q->seedv * 6.0f - rph)) * par;
 		/* thermals are patchy: noisy updraft columns */
 		tvy -= lift * buoy * 0.8f * us_sat(us_noise2(X * 2.0f + t * 0.05f, 3.3f)) * par;
 		if (q->kind == K_THISTLE) /* the air band holds the silk aloft */
@@ -1801,8 +2053,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float yc = stream_y(st, q->stream, q->x), slope = (stream_y(st, q->stream, x1) - yc) / (0.02f * A);
 			float sx = sflow * (0.75f + 0.5f * q->seedv) * par;
 			float sy = sx * slope + us_clampf((yc + q->off - q->y) * 1.2f, -0.06f, 0.06f);
-			tvx = us_lerp(tvx, sx + 0.25f * fvx * par, 0.85f);
-			tvy = us_lerp(tvy, sy + 0.25f * fvy * par, 0.85f);
+			tvx = us_lerp(tvx, sx + 0.25f * fvx * par + gpush * gw * par, 0.85f);
+			tvy = us_lerp(tvy, sy + 0.25f * fvy * par - 0.6f * glift * buoy * gw * par, 0.85f);
 		}
 		float resp = q->kind == K_SEED || q->kind == K_THISTLE ? 1.2f : (q->kind == K_SAMARA ? 0.35f : 0.5f);
 		q->vx = us_approach(q->vx, tvx, resp, dt);
@@ -1854,8 +2106,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		if (q->kind == K_GRAIN && glint > 0.2f)
 			mat = US_MAT_LIGHT;
 		/* hats: a fresh scatter of tips catches the light on every hit */
-		float gsel = hat > 0.04f && q->z > 0.2f && q->kind != K_SAMARA &&
-				     hash1(i * 1.731f + st->hat_n * 12.97f) < 0.3f ? hat * q->life : 0.0f;
+		float gsel = q->z > 0.2f && q->kind != K_SAMARA ? hat * spark(st, q->seedv + i * 0.0173f) * q->life : 0.0f;
 		float gx = X, gyv = q->y;
 		switch (q->kind) {
 		case K_SEED: {
@@ -1954,15 +2205,15 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			continue;
 		float age = e->age;
 		e->age += rdt;
-		if (age > (e->kind ? 0.2f : 0.15f)) {
+		if (age > (e->kind ? 1.1f : 1.0f)) {
 			e->live = 0;
 			continue;
 		}
 		if (e->kind == 0) {
 			/* kick: a wispy ring of breath expanding from the struck clock */
-			float u = age / 0.15f, grow = 1.0f - (1.0f - u) * (1.0f - u);
+			float u = age / 1.0f, grow = 1.0f - (1.0f - u) * (1.0f - u);
 			float r = e->r0 * 1.05f + 0.16f * e->str * grow;
-			float v = 0.55f * e->str * (1.0f - u) * (0.6f + 0.5f * glow);
+			float v = 0.4f * e->str * (1.0f - u) * (1.0f - u) * us_smooth(0.0f, 0.15f, age) * (0.6f + 0.5f * glow);
 			if (v < 0.02f)
 				continue;
 			const int NSEG = 48;
@@ -1983,12 +2234,12 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			}
 		} else {
 			/* snare: a gust curling round, three comet-tailed arcs spiralling in its sense */
-			float v = 0.55f * e->str * (1.0f - age / 0.2f) * (0.6f + 0.5f * glow);
+			float v = 0.4f * e->str * (1.0f - age / 1.1f) * us_smooth(0.0f, 0.15f, age) * (0.6f + 0.5f * glow);
 			if (v < 0.02f)
 				continue;
 			for (int j = 0; j < 3; j++) {
-				float R0 = e->r0 * (0.4f + 0.27f * j) * (0.85f + 1.5f * age);
-				float head = e->dir * (age * 13.0f + j * 2.1f) + k;
+				float R0 = e->r0 * (0.4f + 0.27f * j) * (0.85f + 0.5f * age);
+				float head = e->dir * (age * 4.0f + j * 2.1f) + k;
 				const int NS2 = 16;
 				float px = 0, py = 0;
 				for (int q = 0; q <= NS2; q++) {
@@ -2033,8 +2284,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				fl->idle = us_randr(&st->rng, 3.0f, 9.0f);
 			}
 			float ox = fl->x, oy = fl->y;
-			fl->x = us_approach(fl->x, fl->hx, 0.09f, dt);
-			fl->y = us_approach(fl->y, fl->hy, 0.09f, dt);
+			fl->x = us_approach(fl->x, fl->hx, 0.25f, dt);
+			fl->y = us_approach(fl->y, fl->hy, 0.25f, dt);
 			float spd = sqrtf((fl->x - ox) * (fl->x - ox) + (fl->y - oy) * (fl->y - oy)) / (dt + 1e-4f);
 			float jx = 0.0018f * us_noise2(t * 2.3f, fl->ph), jy = 0.0014f * us_noise2(t * 2.0f, fl->ph + 5.0f);
 			insect(c, ctx->crisp, 0, fl->x + jx, fl->y + jy, fl->dir, 1.0f, us_sat(0.4f + spd * 2.0f), t * 31.0f + fl->ph,
@@ -2162,7 +2413,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				if (bf->tmr <= 0 || wd->hx < 0)
 					bf->state = 0, bf->tgt = -2, bf->vy = -0.08f;
 				float bask = 0.5f + 0.5f * sinf(t * (1.2f + 0.8f * lv) * bf->rate + bf->ph);
-				bf->open = fmaxf(bask * bask * 0.8f, bf->flash);
+				bf->open = us_approach(bf->open, fmaxf(bask * bask * 0.8f, bf->flash), 0.07f, rdt); /* the flick eases open */
 			} else {
 				bf->ph += dt * US_TAU * flap_hz;
 				float tx = bf->wx, ty = bf->wy;
@@ -2317,15 +2568,16 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	if (winter < 0.8f) {
 		float fx = A - 0.19f, fby = 1.03f;
 		float FH = 0.42f, ff = st->fg_flare;
-		float fsw = (us_noise2(st->wind_t * 0.3f, st->fg_ph) * 0.6f + 0.2f) * (0.03f + 0.08f * wind) + 0.06f * (kp + 0.3f * st->thump) +
-			    0.12f * lean;
-		float hx = fx + fsw * FH, hy = fby - FH + 0.012f * dip;
+		float fw = wave_at(st, fx);
+		float fsw = (us_noise2(st->wind_t * 0.3f, st->fg_ph) * 0.6f + 0.2f) * (0.03f + 0.08f * wind) +
+			    (0.06f * (kp + 0.3f * st->thump) + 0.12f * lean) * fw;
+		float hx = fx + fsw * FH, hy = fby - FH + 0.012f * dip * fw;
 		st->fg_hx = hx, st->fg_hy = hy;
 		float sp[8];
 		for (int q = 0; q < 4; q++) {
 			float u = q / 3.0f;
 			sp[2 * q] = fx + fsw * FH * u * u;
-			sp[2 * q + 1] = fby - FH * u + 0.012f * dip * u;
+			sp[2 * q + 1] = fby - FH * u + 0.012f * dip * fw * u;
 		}
 		us_polyline(c, sp, 4, ctx->crisp ? 0.004f : 0.0026f, 0.5f, US_MAT_STEM);
 		float R = 0.1f * (1.0f + 0.1f * ff + 0.08f * kp);
@@ -2346,7 +2598,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float rr = R * (0.9f + 0.1f * sinf(k * 3.7f)) * (1.0f + 0.07f * tremble);
 			float hv = 0.8f * (0.5f + 0.25f * (1.0f + zz)) * (0.85f + 0.4f * tremble) * gl;
 			float ex = hx + ux * rr * 0.55f, ey = hy + uy * rr * 0.55f;
-			float spk = hat > 0.05f && zz > -0.3f && hash1(k * 5.3f + st->hat_n * 2.71f) < 0.25f ? hat : 0.0f;
+			float spk = zz > -0.3f ? hat * spark(st, k * 0.053f + 0.5f) : 0.0f;
 			if (ctx->crisp) {
 				us_line(c, hx, hy, hx + ux * rr * 0.8f, hy + uy * rr * 0.8f, 0.002f, us_sat(0.3f * hv), US_MAT_ACCENT);
 				us_point(c, hx + ux * rr, hy + uy * rr, 0.003f, us_sat(hv + spk), spk > 0.4f ? US_MAT_LIGHT : US_MAT_ACCENT);
