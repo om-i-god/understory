@@ -1,0 +1,308 @@
+meadow (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.48   1.49    n/a    n/a   2.20   0.08           2.17
+hiphop     0.00   1.11   1.02    n/a   2.65   0.31           2.20
+techno     0.81    n/a   1.03    n/a   3.18   0.72    0.42   2.00
+ambient    0.45    n/a    n/a    n/a   0.09   0.51           1.01
+arps       0.02   1.38    n/a    n/a   4.80   0.41           1.29
+field      0.22    n/a   1.11    n/a   2.37   0.28           2.84
+track     kickX snareX   hatX
+breaks     2.13   2.06   1.59
+hiphop     2.64   2.12   1.76
+techno     2.61   3.00   1.35
+ambient    3.33    nan    nan
+arps       4.21    nan    nan
+field      1.46   1.36   1.28
+meadow ink720 scene=meadow style=0 canvas=1280x720 frames=1560 written=0 avg_frame=27.08 ms
+
+wind (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.67   1.97    n/a    n/a   2.34   0.66           3.47
+hiphop     0.13   1.22   1.03    n/a   3.30   0.78           3.39
+techno     0.92    n/a   1.04    n/a   2.87   0.92    0.11   3.80
+ambient    0.30    n/a    n/a    n/a   0.50   0.91           0.76
+arps       0.18   1.69    n/a    n/a   3.26   0.78           1.59
+field      0.69    n/a   1.08    n/a   1.98   0.86           4.99
+track     kickX snareX   hatX
+breaks     3.68   2.55   2.13
+hiphop     4.26   2.59   2.52
+techno     3.61   3.94   1.75
+ambient    9.97    nan    nan
+arps       8.76    nan    nan
+field      1.66   1.31   1.87
+wind ink720 scene=wind style=0 canvas=1280x720 frames=1560 written=0 avg_frame=28.78 ms
+
+river (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.61   1.44    n/a    n/a   3.20   0.39           1.74
+hiphop     0.02   1.07   1.10    n/a   4.02   0.44           1.54
+techno     0.86    n/a   1.08    n/a   4.25   0.87    0.29   1.51
+ambient    0.20    n/a    n/a    n/a   0.15   0.83           0.63
+arps       0.13   1.23    n/a    n/a   5.50   0.52           1.12
+field      0.51    n/a   1.11    n/a   3.79   0.65           1.80
+track     kickX snareX   hatX
+breaks     2.56   2.62   1.74
+hiphop     3.49   2.85   2.06
+techno     3.38   4.59   1.63
+ambient    7.61    nan    nan
+arps       5.59    nan    nan
+field      2.19   2.28   3.38
+river ink720 scene=river style=0 canvas=1280x720 frames=1560 written=0 avg_frame=26.46 ms
+
+rain (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.62   1.46    n/a    n/a   1.63   0.41           3.33
+hiphop     0.27   1.11   1.02    n/a   1.45   0.55           3.59
+techno     0.89    n/a   1.02    n/a   1.68   0.85    0.31   3.64
+ambient    0.36    n/a    n/a    n/a   0.07   0.56           1.89
+arps       0.02   1.41    n/a    n/a   0.74   0.34           2.89
+field      0.35    n/a   1.08    n/a   1.22   0.40           5.53
+track     kickX snareX   hatX
+breaks     2.43   2.04   1.57
+hiphop     2.60   1.78   1.52
+techno     2.32   2.75   1.27
+ambient    4.17    nan    nan
+arps       3.28    nan    nan
+field      1.48   1.29   1.29
+rain ink720 scene=rain style=0 canvas=1280x720 frames=1560 written=0 avg_frame=17.52 ms
+
+storm (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.43   2.50    n/a    n/a  10.51   0.17           1.44
+hiphop     0.18   1.22   2.18    n/a   6.28   0.24           1.24
+techno     0.61    n/a   1.11    n/a   2.53   0.77    0.29   1.16
+ambient    0.21    n/a    n/a    n/a   1.45   0.80           0.70
+arps       0.13   1.14    n/a    n/a   2.73   0.57           1.05
+field      0.26    n/a   1.51    n/a   2.89   0.38           1.43
+track     kickX snareX   hatX
+breaks     3.13  11.19   5.48
+hiphop     3.08  15.00   4.80
+techno     3.68   9.35   1.83
+ambient    3.67    nan    nan
+arps       4.43    nan    nan
+field      2.21  10.48   1.74
+storm ink720 scene=storm style=0 canvas=1280x720 frames=1560 written=0 avg_frame=47.25 ms
+
+pond (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.63   1.55    n/a    n/a   2.28   0.56           1.75
+hiphop    -0.05   1.11   1.00    n/a   3.67   0.60           1.71
+techno     0.90    n/a   1.05    n/a   3.38   0.89    0.25   1.91
+ambient    0.27    n/a    n/a    n/a   0.14   0.87           0.71
+arps       0.07   1.23    n/a    n/a   3.24   0.33           1.27
+field      0.55    n/a   1.09    n/a   2.44   0.62           2.79
+track     kickX snareX   hatX
+breaks     2.77   2.08   1.70
+hiphop     3.38   2.00   1.97
+techno     2.83   3.36   1.55
+ambient    6.17    nan    nan
+arps       4.65    nan    nan
+field      1.75   1.39   1.88
+pond ink720 scene=pond style=0 canvas=1280x720 frames=1560 written=0 avg_frame=19.31 ms
+
+fireflies (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.59   1.32    n/a    n/a   3.87   0.49           1.46
+hiphop     0.03   1.12   1.04    n/a   4.28   0.64           1.51
+techno     0.85    n/a   1.08    n/a   4.46   0.86    0.15   1.62
+ambient    0.32    n/a    n/a    n/a   0.31   0.68           0.81
+arps       0.29   1.11    n/a    n/a   1.76   0.53           1.18
+field      0.59    n/a   1.12    n/a   3.59   0.69           1.59
+track     kickX snareX   hatX
+breaks     2.86   2.16   1.64
+hiphop     3.50   2.26   1.87
+techno     3.38   4.32   1.62
+ambient    4.29    nan    nan
+arps       3.71    nan    nan
+field      1.96   1.87   2.95
+fireflies ink720 scene=fireflies style=0 canvas=1280x720 frames=1560 written=0 avg_frame=19.01 ms
+
+mycelium (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.49   2.24    n/a    n/a   4.15   0.57           1.26
+hiphop    -0.09   1.26   0.95    n/a   7.51   0.71           1.16
+techno     0.79    n/a   1.09    n/a   6.26   0.88    0.07   1.36
+ambient    0.07    n/a    n/a    n/a   0.45   0.81           0.23
+arps      -0.21   1.87    n/a    n/a   1.74   0.56           0.85
+field     -0.15    n/a   1.04    n/a   2.69   0.61           2.10
+track     kickX snareX   hatX
+breaks     2.97   1.96   1.67
+hiphop     4.11   1.61   2.04
+techno     3.13   3.79   1.62
+ambient   12.60    nan    nan
+arps       4.41    nan    nan
+field      1.53   1.17   1.94
+mycelium ink720 scene=mycelium style=0 canvas=1280x720 frames=1560 written=0 avg_frame=17.97 ms
+
+murmuration (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.52   1.44    n/a    n/a   1.86   0.37           3.40
+hiphop     0.15   1.01   1.12    n/a   2.12   0.45           3.04
+techno     0.74    n/a   1.15    n/a   1.75   0.84    0.57   2.44
+ambient    0.11    n/a    n/a    n/a   0.09   0.68           1.78
+arps      -0.05   1.09    n/a    n/a   1.39   0.65           2.29
+field      0.19    n/a   1.18    n/a   1.98   0.57           3.21
+track     kickX snareX   hatX
+breaks     1.89   2.35   1.64
+hiphop     2.07   2.49   1.65
+techno     2.36   3.56   1.47
+ambient    3.24    nan    nan
+arps       2.64    nan    nan
+field      1.71   2.21   1.91
+murmuration ink720 scene=murmuration style=0 canvas=1280x720 frames=1560 written=0 avg_frame=13.34 ms
+
+tide (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.53   1.45    n/a    n/a   2.97   0.39           2.56
+hiphop     0.04   1.12   1.04    n/a   3.56   0.50           2.76
+techno     0.79    n/a   1.06    n/a   3.59   0.89    0.40   2.49
+ambient    0.01    n/a    n/a    n/a   0.46   0.70           1.44
+arps      -0.09   1.30    n/a    n/a   1.86   0.50           1.99
+field      0.03    n/a   1.10    n/a   2.48   0.53           3.54
+track     kickX snareX   hatX
+breaks     2.47   2.27   1.63
+hiphop     2.88   2.06   1.72
+techno     2.88   3.53   1.52
+ambient    4.42    nan    nan
+arps       3.84    nan    nan
+field      1.65   1.44   1.95
+tide ink720 scene=tide style=0 canvas=1280x720 frames=1560 written=0 avg_frame=31.89 ms
+
+pollen (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.61   1.51    n/a    n/a   2.61   0.42           2.79
+hiphop     0.24   1.07   1.05    n/a   2.83   0.59           2.91
+techno     0.89    n/a   1.01    n/a   2.65   0.89    0.38   2.73
+ambient    0.15    n/a    n/a    n/a   0.11   0.77           1.25
+arps       0.04   1.25    n/a    n/a   2.11   0.48           2.29
+field      0.33    n/a   1.04    n/a   1.61   0.68           4.97
+track     kickX snareX   hatX
+breaks     2.78   2.53   1.81
+hiphop     3.06   2.49   1.86
+techno     3.02   3.38   1.43
+ambient    5.99    nan    nan
+arps       3.71    nan    nan
+field      1.49   1.42   1.37
+pollen ink720 scene=pollen style=0 canvas=1280x720 frames=1560 written=0 avg_frame=19.31 ms
+
+coral (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.53   1.67    n/a    n/a   4.20   0.38           2.65
+hiphop     0.03   1.11   1.02    n/a   4.99   0.47           2.62
+techno     0.87    n/a   1.04    n/a   4.06   0.81    0.19   2.84
+ambient    0.10    n/a    n/a    n/a   0.38   0.76           0.69
+arps       0.17   1.66    n/a    n/a   3.97   0.74           1.31
+field      0.37    n/a   1.12    n/a   4.00   0.57           2.65
+track     kickX snareX   hatX
+breaks     2.54   2.32   1.88
+hiphop     2.89   2.52   2.09
+techno     2.44   3.48   1.61
+ambient    4.66    nan    nan
+arps       5.15    nan    nan
+field      1.93   1.89   1.48
+coral ink720 scene=coral style=0 canvas=1280x720 frames=1560 written=0 avg_frame=19.52 ms
+
+aurora (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.63   1.95    n/a    n/a   3.69   0.46           1.75
+hiphop     0.21   1.12   1.02    n/a   4.27   0.73           2.17
+techno     0.87    n/a   1.10    n/a   2.45   0.84    0.05   2.47
+ambient    0.49    n/a    n/a    n/a   0.14   0.87           0.71
+arps       0.03   1.76    n/a    n/a   3.61   0.32           1.18
+field      0.69    n/a   1.10    n/a   2.03   0.78           2.31
+track     kickX snareX   hatX
+breaks     2.66   2.86   2.07
+hiphop     3.42   2.51   2.14
+techno     2.59   3.61   1.61
+ambient    5.67    nan    nan
+arps       6.64    nan    nan
+field      1.78   1.40   1.89
+aurora ink720 scene=aurora style=0 canvas=1280x720 frames=1560 written=0 avg_frame=22.74 ms
+
+abyss (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.60   1.60    n/a    n/a   3.58   0.52           1.77
+hiphop    -0.08   1.18   0.99    n/a   6.50   0.69           1.70
+techno     0.90    n/a   1.10    n/a   6.07   0.89    0.24   1.74
+ambient    0.10    n/a    n/a    n/a   0.27   0.85           0.52
+arps       0.11   1.50    n/a    n/a   2.90   0.53           1.04
+field      0.44    n/a   1.14    n/a   4.96   0.73           1.66
+track     kickX snareX   hatX
+breaks     3.13   1.93   1.59
+hiphop     3.36   1.83   1.90
+techno     2.89   3.68   1.57
+ambient    7.29    nan    nan
+arps       4.73    nan    nan
+field      2.05   2.03   2.55
+abyss ink720 scene=abyss style=0 canvas=1280x720 frames=1560 written=0 avg_frame=20.75 ms
+
+dunes (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.57   1.72    n/a    n/a   5.79   0.58           0.83
+hiphop    -0.14   1.14   1.05    n/a   8.14   0.74           0.83
+techno     0.74    n/a   1.07    n/a   6.23   0.90    0.25   0.83
+ambient   -0.13    n/a    n/a    n/a   0.29   0.89           0.22
+arps       0.07   1.24    n/a    n/a   1.45   0.48           0.49
+field      0.14    n/a   1.18    n/a   5.17   0.79           0.72
+track     kickX snareX   hatX
+breaks     2.86   3.53   2.20
+hiphop     4.18   3.29   2.48
+techno     3.16   4.32   1.62
+ambient   10.15    nan    nan
+arps       4.95    nan    nan
+field      1.98   2.97   5.46
+dunes ink720 scene=dunes style=0 canvas=1280x720 frames=1560 written=0 avg_frame=21.80 ms
+
+snowfall (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.55   1.53    n/a    n/a   2.16   0.56           2.33
+hiphop    -0.06   1.06   1.11    n/a   2.63   0.72           2.07
+techno     0.77    n/a   1.10    n/a   2.11   0.91    0.34   1.89
+ambient   -0.09    n/a    n/a    n/a   0.16   0.90           0.70
+arps      -0.07   1.33    n/a    n/a   1.56   0.86           1.43
+field      0.31    n/a   1.20    n/a   1.70   0.79           2.41
+track     kickX snareX   hatX
+breaks     2.09   1.96   1.47
+hiphop     2.48   2.15   1.65
+techno     2.61   3.46   1.44
+ambient    8.41    nan    nan
+arps       3.17    nan    nan
+field      1.63   1.72   3.53
+snowfall ink720 scene=snowfall style=0 canvas=1280x720 frames=1560 written=0 avg_frame=22.85 ms
+
+valley (color)
+track    follow  kickL snareL   hatL   jerk   rLvl gapCalm   dMed
+breaks     0.60   1.52    n/a    n/a   1.14   0.46           1.16
+hiphop     0.19   0.99   1.04    n/a   1.38   0.38           1.00
+techno     0.80    n/a   1.08    n/a   1.49   0.84    0.30   0.83
+ambient    0.08    n/a    n/a    n/a   0.21   0.56           0.22
+arps       0.02   1.30    n/a    n/a   1.72   0.40           0.55
+field      0.46    n/a   1.10    n/a   1.40   0.52           0.86
+track     kickX snareX   hatX
+breaks     1.84   1.98   1.55
+hiphop     2.17   2.22   1.76
+techno     2.25   3.25   1.73
+ambient   10.12    nan    nan
+arps       3.27    nan    nan
+field      1.61   2.07   3.94
+valley ink720 scene=valley style=0 canvas=1280x720 frames=1560 written=0 avg_frame=20.95 ms
+
+DONE
+meadow ink720 serial avg_frame=14.18 ms
+wind ink720 serial avg_frame=18.42 ms
+river ink720 serial avg_frame=19.02 ms
+rain ink720 serial avg_frame=15.23 ms
+storm ink720 serial avg_frame=20.67 ms
+pond ink720 serial avg_frame=16.52 ms
+fireflies ink720 serial avg_frame=16.79 ms
+mycelium ink720 serial avg_frame=14.28 ms
+murmuration ink720 serial avg_frame=12.83 ms
+tide ink720 serial avg_frame=17.72 ms
+pollen ink720 serial avg_frame=14.77 ms
+coral ink720 serial avg_frame=20.30 ms
+aurora ink720 serial avg_frame=18.81 ms
+abyss ink720 serial avg_frame=15.76 ms
+dunes ink720 serial avg_frame=18.30 ms
+snowfall ink720 serial avg_frame=18.20 ms
+valley ink720 serial avg_frame=15.04 ms
+(serial timings above supersede the per-scene ink720 lines, which ran under load)
