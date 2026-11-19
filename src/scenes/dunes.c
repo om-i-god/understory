@@ -4,16 +4,21 @@
  * summit, a crest that sweeps down toward the viewer, and a steep slip face in the wedge between the crest
  * and the outline. The sun (or moon) lights one side of every crest and leaves the other in shadow, so the
  * light swings across the sand through the day. Far ranges fade into the haze; the near faces carry wind
- * ripples that follow the form of the sand. A lone umbrella acacia stands on the hero dune's saddle, a
- * camel caravan walks the middle crests, dry grass frames the near corners, and sand smokes off the crests
- * downwind. Night brings a dense Milky Way rising out of the dunes; dusk a low sun and a band of afterglow.
- * Music: loudness is the wind and the light (more sand streams off the crests, the faces glow);
- *        kick -> a sand avalanche slides down a slip face and the dunes' light pulses;
- *        snare -> a gust lifts a sheet of sand off the crests (a strong one spins up a dust devil);
- *        hats -> sand grains glitter on the lit faces and stars twinkle;
+ * ripples that crawl downwind. A lone umbrella acacia stands on the hero dune's saddle, a small herd of wild
+ * camels walks the middle crests, and an oasis edge (date palms, tamarisk scrub and reeds round a pool) lies
+ * in the gap between the hero dunes. Tussocks of desert grass climb the windward backs onto the crests, the
+ * floor and the near slope bloom in drifts, and succulent rosettes send up flower spikes. Night brings a
+ * dense Milky Way rising out of the dunes; dusk a low sun and a band of afterglow.
+ * Music (flowing: drums feed the engine's gust / ripple / shimmer springs; hits only spawn things):
+ *        gust (kick + low end) -> a front rolls across the desert: spindrift streams off the crests, the
+ *                 grass, palms and flowers bow downwind in a travelling wave, the sand's light swells with it;
+ *                 a kick shakes a drift of sand loose and starts an avalanche down a slip face;
+ *        ripple (snare + mids) -> the ripples crawl faster and brighten, the grass flutters, the sand lifts;
+ *                 a snare now and then spins up a dust devil;
+ *        shimmer (hats + air) -> sand grains glitter on the lit faces, stars swell, eyes catch the light;
+ *        flow / loudness -> the wind and the light (more sand streams off the crests, the faces glow);
  *        bands -> the near ripples light where their band sounds; swell -> afterglow + haze glow;
  *        width -> the spread of the streaming sand; centroid -> how high the sand is thrown.
- *        Veils of blown sand drift low over the dunes with the wind.
  * World: daylight + day_phase (sun / moon position and the light's side), season (spring acacia blossom,
  *        summer heat haze, crisp winter air with a brighter Milky Way and a sparser crown), wind, moisture
  *        (after rain the valleys flower). Writes: dries moisture a little (desert air).
@@ -26,9 +31,9 @@
  *        their eyeshine. A far oasis (palms over a pool that glints on the hats); succulent rosettes and
  *        desert lilies (open by night, more after rain and in spring) in the hollows. Louder music lights
  *        them more; when the music stops they settle and listen.
- * Silence: the wind still smokes the crests and drifts the veils, the caravan walks, the odd avalanche
+ * Silence: the wind still smokes the crests and drifts the veils, the camels walk, the odd avalanche
  *        slides, stars twinkle and the odd meteor falls.
- * Pixel styles: posterised shades with narrow dithered seams; silhouettes (camels, acacia, grass) overwrite
+ * Pixel styles: posterised shades with narrow dithered seams; silhouettes (camels, acacia, palms, grass) overwrite
  *        the sand so they read against a bright day.
  */
 #include "../core/us_scene.h"
@@ -42,7 +47,7 @@
 #define HY 0.565f /* the horizon */
 #define NC 40     /* crest samples */
 #define NCT 96    /* crest lookup table */
-#define MAXP 1100 /* sand particles */
+#define MAXP 1700 /* sand particles */
 #define MAX_AV 6  /* avalanches */
 #define MAX_DD 3  /* dust devils */
 #define MAX_GL 64 /* glitter */
@@ -88,7 +93,7 @@ typedef struct {
 
 typedef struct {
 	int on, lay, hi;
-	float s, age;
+	float s, age, str;
 } aval_t;
 
 typedef struct {
@@ -105,8 +110,10 @@ typedef struct {
 #define NJB 3     /* jerboas */
 #define NTK 160   /* beetle footprints */
 #define NPALM 5   /* the far oasis */
-#define NSUC 6    /* succulent rosettes */
-#define NLILY 6   /* desert lilies */
+#define NSUC 16   /* succulent rosettes */
+#define NLILY 10  /* desert lilies */
+#define NOP 8     /* date palms at the oasis edge */
+#define NBLOOM 96 /* desert-bloom cushions */
 
 typedef struct {
 	float u, d, dtg;          /* position (fraction of width), facing (animated), wanted facing */
@@ -119,12 +126,13 @@ typedef struct {
 	float u, f, d;            /* along the valley, depth fraction across the floor, facing */
 	float hp, hdur, hlen, hh, hdf; /* hop progress (<0 idle), duration, length, height, depth change */
 	float wait, groom, ear, al; /* ear: seconds since it last landed; al: startled, sitting bolt upright */
+	float alv;                /* al, eased: how far up on its haunches it is */
 } jerb_t;
 
 typedef struct {
 	int st;                   /* 0 away, 1 arriving, 2 perched, 3 swooping, 4 leaving */
 	float t, dur, x0, y0, tx, ty, x2, y2; /* flight: from, through, to */
-	float look, look_tg, look_t, flare, blink, eye, cool, flap, px, py, vx;
+	float look, look_tg, look_t, flare, flare_t, blink, eye, cool, flap, px, py, vx;
 } owl_t;
 
 typedef struct {
@@ -146,18 +154,20 @@ typedef struct {
 	/* acacia */
 	float ac_u, ac_h;
 	float limb[4][4]; /* fork -> crown, as fractions of the tree height: x0,y0,x1,y1 */
-	/* caravan */
+	/* a small herd of wild camels */
 	float car_u, car_dir, car_ph, car_wait;
 	int car_on, car_n;
+	float car_sz[6];
 	/* grass tufts in the near corners */
 	float tu[NTUFT], th[NTUFT];
 	float fl_u[NFLOW], fl_f[NFLOW];
 	/* envelopes */
-	float lvl, wind, swl, wid, cen, kickp, snare_e;
+	float lvl, wind, swl, wid, cen, kickp;
+	float gu, ri, sh, fl, gdir, dr, t, gl_acc; /* the flow signals (thresholded), the music clock, wall time */
 	float bandv[US_NBANDS];
 	float T, emit_acc, av_wait, av_cool, dd_cool, sway, met_t, met_x, met_y, met_vx, met_vy, met_wait;
-	float drift;
-	uint32_t hat_seed, gust_seed;
+	float drift, rip_ph; /* veil drift; the wind ripples' crawl downwind */
+	uint32_t hat_seed;
 	int over;
 	/* life */
 	fox_t fx;
@@ -167,6 +177,7 @@ typedef struct {
 	float tk_u[NTK], tk_y[NTK], tk_age[NTK];
 	int tk_i, tk_side;
 	float pm_du[NPALM], pm_h[NPALM], pm_lean[NPALM], oasis_u;
+	float op_du[NOP], op_h[NOP], op_lean[NOP], op_u; /* the oasis edge on the middle range */
 	float su_u[NSUC], su_f[NSUC], su_sz[NSUC];
 	float li_u[NLILY], li_f[NLILY], li_ph[NLILY];
 	float hat_e;
@@ -395,6 +406,111 @@ static void rast(us_canvas *c, const float *f, int fw, int fh, float gain, uint8
 	}
 }
 
+/* ---- flow + dark-filled shapes ------------------------------------------------------------------- */
+
+/* the gust's lean at x (normalized): a front that rolls across the desert with the music clock, so the grass
+ * bows in a travelling wave rather than all at once (the wind blows toward +x) */
+static float gust_at(const st_t *s, float x)
+{
+	return s->gu * (0.55f + 0.45f * sinf(x * 5.0f - s->dr * 4.0f)) * (0.8f + 0.2f * s->gdir);
+}
+
+/* a blade or frond's lean at x: the steady wind, the gust front, and the ripple's flutter (travelling) */
+static float lean_at(const st_t *s, float x, float k)
+{
+	return 0.1f + 0.22f * s->wind * (0.6f + 0.4f * us_noise2(x * 3.0f - s->T * 0.6f, k)) + 0.95f * gust_at(s, x) +
+	       0.16f * s->ri * sinf(s->t * 6.5f + x * 23.0f + k);
+}
+
+/* an overwriting polygon fill (even-odd, one span per crossing pair), hidden below the nearer ranges (occ) */
+static void ofill_poly(us_canvas *c, const float *p, int n, float v, uint8_t m, const short *occ)
+{
+	if (n < 3)
+		return;
+	float S = c->s, y0 = 9.0f, y1 = -9.0f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, p[2 * i + 1]);
+		y1 = fmaxf(y1, p[2 * i + 1]);
+	}
+	int j0 = (int)ceilf(y0 * S - 0.5f), j1 = (int)floorf(y1 * S - 0.5f);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	if (j1 - j0 > 600)
+		return;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / S, xs[48];
+		int nx = 0;
+		for (int i = 0, k = n - 1; i < n && nx < 48; k = i++) {
+			float ya = p[2 * k + 1], yb = p[2 * i + 1];
+			if ((ya <= yc) == (yb <= yc))
+				continue;
+			xs[nx++] = p[2 * k] + (yc - ya) / (yb - ya) * (p[2 * i] - p[2 * k]);
+		}
+		for (int a = 1; a < nx; a++) /* insertion sort: a handful of crossings */
+			for (int b = a; b > 0 && xs[b] < xs[b - 1]; b--) {
+				float t = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = t;
+			}
+		uint8_t *ink = c->ink + (size_t)j * c->w, *mt = c->mat + (size_t)j * c->w;
+		for (int q = 0; q + 1 < nx; q += 2) {
+			int a = (int)ceilf(xs[q] * S - 0.5f), b = (int)floorf(xs[q + 1] * S - 0.5f);
+			if (a < 0)
+				a = 0;
+			if (b > c->w - 1)
+				b = c->w - 1;
+			for (int px = a; px <= b; px++) {
+				if (occ && px < MAXCOL && j >= occ[px])
+					continue;
+				ink[px] = iv;
+				mt[px] = m;
+			}
+		}
+	}
+}
+
+/* an overwriting ellipse (row spans), hidden below the nearer ranges */
+static void ofill_ell(us_canvas *c, float x, float y, float rx, float ry, float v, uint8_t m, const short *occ)
+{
+	float S = c->s;
+	if (!(rx > 0) || !(ry > 0) || rx > 0.5f || ry > 0.5f)
+		return;
+	int j0 = (int)ceilf((y - ry) * S - 0.5f), j1 = (int)floorf((y + ry) * S - 0.5f);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float dy = ((j + 0.5f) / S - y) / ry, q = 1.0f - dy * dy;
+		if (q <= 0)
+			continue;
+		float hw = rx * sqrtf(q);
+		int a = (int)ceilf((x - hw) * S - 0.5f), b = (int)floorf((x + hw) * S - 0.5f);
+		if (a < 0)
+			a = 0;
+		if (b > c->w - 1)
+			b = c->w - 1;
+		uint8_t *ink = c->ink + (size_t)j * c->w, *mt = c->mat + (size_t)j * c->w;
+		for (int px = a; px <= b; px++) {
+			if (occ && px < MAXCOL && j >= occ[px])
+				continue;
+			ink[px] = iv;
+			mt[px] = m;
+		}
+	}
+}
+
+/* a polyline of fine occluded lines */
+static void opoly(const st_t *s, us_canvas *c, const float *p, int n, float v, uint8_t m, const short *occ)
+{
+	for (int i = 0; i + 1 < n; i++)
+		oline(s, c, p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], v, m, occ);
+}
+
 /* ---- create ------------------------------------------------------------------------------------ */
 
 static void make_layers(st_t *s)
@@ -532,7 +648,10 @@ static void *create(uint32_t seed)
 	s->car_on = 1;
 	s->car_u = us_randr(r, 0.42f, 0.55f);
 	s->car_dir = 1.0f;
-	s->car_n = 4;
+	s->car_n = 3;
+	s->car_sz[0] = 1.0f;
+	s->car_sz[1] = 0.95f;
+	s->car_sz[2] = 0.62f;
 	for (int i = 0; i < NTUFT; i++) {
 		s->tu[i] = i < 2 ? us_randr(r, 0.02f, 0.2f) : us_randr(r, 0.8f, 0.98f);
 		s->th[i] = us_randr(r, 0.045f, 0.075f);
@@ -589,7 +708,7 @@ static void light(const us_world *w, float gain, light_t *L)
 
 /* ---- the sand: fill each range with its faces' tones (one write per pixel, near to far) --------- */
 
-static void fill(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, float kick)
+static void fill(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, float gust)
 {
 	float A = ctx->aspect, S = c->s;
 	int W = c->w < MAXCOL ? c->w : MAXCOL, H = c->h, crisp = ctx->crisp;
@@ -597,6 +716,8 @@ static void fill(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, flo
 	for (int px = 0; px < W; px++) {
 		float u = (px + 0.5f) / S / A;
 		int lim = H;
+		/* the gust's light rolls across the sand with its front */
+		float kick = gust * (0.55f + 0.45f * sinf(u * A * 5.0f - s->dr * 4.0f));
 		for (int li = NLAY - 1; li >= 0; li--) {
 			s->occ[li][px] = (short)lim;
 			int r0 = (int)ceilf(s->sil[li][px] * S - 0.5f);
@@ -669,7 +790,7 @@ static void fill(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, flo
 					warm = (0.2f + 0.8f * L->warm) * (1.0f - hz);
 				if (!crisp && (lit || k == 0))
 					warm = 1.0f; /* ink: the lit sand carries its warm hue at any hour */
-				float pulse = 1.0f + (crisp ? 0.22f + 0.55f * s->lvl : 0.17f + 0.55f * s->lvl) * kick * (lit ? 1.0f : 0.4f) * (0.3f + 0.7f * LBRI[li]);
+				float pulse = 1.0f + (crisp ? 0.25f + 0.6f * s->lvl : 0.3f + 0.65f * s->lvl) * kick * (lit ? 1.0f : 0.4f) * (0.3f + 0.7f * LBRI[li]);
 				uint8_t *ink = c->ink + (size_t)ra * c->w + px, *mat = c->mat + (size_t)ra * c->w + px;
 				float T = T0 * pulse;
 				dT *= pulse;
@@ -704,7 +825,7 @@ static void fill(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, flo
 
 /* ---- per-layer lines: outline, crest, ripples ----------------------------------------------------- */
 
-static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const light_t *L, float kick, float dens)
+static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const light_t *L, float gust, float dens)
 {
 	const layer_t *l = &s->lay[li];
 	float A = ctx->aspect, S = c->s;
@@ -736,6 +857,7 @@ static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const 
 				}
 			}
 			float lit = best < base - 0.002f ? (wlit ? side : 1.0f - side) : 0.5f;
+			float kick = gust * (0.55f + 0.45f * sinf(u * A * 5.0f - s->dr * 4.0f));
 			float v = lb * (0.22f + 0.38f * us_lerp(Td, Tl, lit) + 0.2f * hz) * (1.0f + 0.4f * kick);
 			if (pu >= 0)
 				oline(s, c, pu * A, py, u * A, y, lk * 0.5f * (v + pv), lit > 0.6f ? lm : US_MAT_EARTH, occ);
@@ -749,7 +871,8 @@ static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const 
 	for (int hi = 0; hi < l->n; hi++) {
 		const hump_t *h = &l->h[hi];
 		/* the crest: a fine bright line from the summit sweeping down to the foot */
-		float cv = lb * (0.3f + 0.55f * Tl) * (1.0f + (0.5f + 0.4f * s->lvl) * kick) * (1.0f - 0.4f * hz);
+		float hg = gust * (0.55f + 0.45f * sinf(h->cx * A * 5.0f - s->dr * 4.0f)); /* the gust here */
+		float cv = lb * (0.3f + 0.55f * Tl) * (1.0f + (0.5f + 0.4f * s->lvl) * hg + 0.6f * s->ri) * (1.0f - 0.4f * hz);
 		float pu, pyy;
 		crest_at(h, 0.0f, &pu, &pyy);
 		for (int q = 1; q <= NC; q++) {
@@ -767,30 +890,36 @@ static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const 
 		}
 		if (li < 2)
 			continue;
-		/* a gust (snare): a sheet of spindrift tears off the crest and the summit's outline, downwind */
-		if (s->snare_e > 0.03f) {
-			float sn = s->snare_e;
-			float sv = lb * sn * (0.4f + 0.5f * (L->Ia + L->Ik)) * (crisp ? 2.0f : 1.15f);
-			float len0 = (0.025f + 0.025f * (li - 2)) * (0.4f + 0.8f * sn) * (0.8f + 0.4f * s->wid) * (crisp ? 1.5f : 1.0f);
-			for (int q = 0; q < 26; q++) {
-				uint32_t hh = (uint32_t)(q * 977 + hi * 131 + li * 7919) ^ s->gust_seed;
-				float x, y;
-				if (q < 16) {
-					float cu, cyv;
-					crest_at(h, 0.7f * q / 16.0f, &cu, &cyv);
-					float sil = hump_sil(h, base_y(l, li, cu), cu);
-					x = cu * A;
-					y = cyv < sil ? sil : cyv;
-				} else {
-					float u = h->cx - h->wl * 0.3f * (q - 16) / 10.0f;
-					x = u * A;
-					y = hump_sil(h, base_y(l, li, u), u);
+		/* the gust: spindrift streams off the crest and the summit's outline, downwind. Each wisp peels away,
+		 * stretches and thins out on its own cycle of the music clock; the gust front sets how much sand flies */
+		{
+			float sn = us_sat(hg * 1.7f + 0.6f * s->ri);
+			if (sn > 0.02f) {
+				float sv = lb * sn * (0.4f + 0.5f * (L->Ia + L->Ik)) * (crisp ? 2.0f : 1.15f);
+				float len0 = (0.025f + 0.025f * (li - 2)) * (0.45f + 0.75f * sn) * (0.8f + 0.4f * s->wid) * (crisp ? 1.5f : 1.0f);
+				for (int q = 0; q < 26; q++) {
+					uint32_t hh = (uint32_t)(q * 977 + hi * 131 + li * 7919);
+					float ph = hashf(hh + 2) + s->dr * (0.35f + 0.3f * hashf(hh + 3));
+					ph -= floorf(ph);
+					float env = sinf(US_PI * ph);
+					float x, y;
+					if (q < 16) {
+						float cu, cyv;
+						crest_at(h, 0.7f * q / 16.0f, &cu, &cyv);
+						float sil = hump_sil(h, base_y(l, li, cu), cu);
+						x = cu * A;
+						y = cyv < sil ? sil : cyv;
+					} else {
+						float u = h->cx - h->wl * 0.3f * (q - 16) / 10.0f;
+						x = u * A;
+						y = hump_sil(h, base_y(l, li, u), u);
+					}
+					float ln = len0 * (0.4f + 0.9f * hashf(hh)) * (0.3f + 0.9f * ph);
+					float rise = ln * (0.12f + 0.25f * hashf(hh + 1) + 0.2f * s->cen);
+					float mx = x + ln * 0.5f, my = y - rise * 0.8f;
+					oline(s, c, x, y - 0.001f, mx, my, sv * env, lm, occ);
+					oline(s, c, mx, my, x + ln, y - rise + ln * 0.1f, sv * env * 0.45f, lm, occ);
 				}
-				float ln = len0 * (0.4f + 0.9f * hashf(hh));
-				float rise = ln * (0.12f + 0.25f * hashf(hh + 1) + 0.2f * s->cen);
-				float mx = x + ln * 0.5f, my = y - rise * 0.8f;
-				oline(s, c, x, y - 0.001f, mx, my, sv, lm, occ);
-				oline(s, c, mx, my, x + ln, y - rise + ln * 0.1f, sv * 0.45f, lm, occ);
 			}
 		}
 		/* wind ripples on the windward back, following the dune's form; the slip face stays smooth */
@@ -798,7 +927,7 @@ static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const 
 		nr = (int)(nr * (0.55f + 0.9f * dens));
 		if (crisp)
 			nr = nr * 2 / 3;
-		float rv0 = lb * (wlit ? 0.1f + 0.24f * us_sat(L->Tw) : 0.05f + 0.16f * us_sat(L->Tw));
+		float rv0 = lb * (wlit ? 0.1f + 0.24f * us_sat(L->Tw) : 0.05f + 0.16f * us_sat(L->Tw)) * (0.7f + 0.5f * s->fl + 0.6f * s->ri);
 		uint8_t rm = wlit ? lm : US_MAT_EARTH;
 		float u0 = h->cx - h->wl, u1 = crest_ex(h);
 		int nsamp = (int)((u1 - u0) * A * S / (crisp ? 2.0f : 5.0f)) + 2;
@@ -816,7 +945,7 @@ static void layer_lines(st_t *s, const us_ctx *ctx, us_canvas *c, int li, const 
 				float top = hump_sil(h, base, u), bot = hump_toe(h, base, u);
 				if (u > h->cx) /* past the summit the windward face starts at the crest */
 					top = crest_y(h, u);
-				float y = top + (bot - top) * f + amp * sinf(u * A / wl + h->rph + k * 1.7f + 0.6f * us_noise2(u * 6.0f, k * 0.7f + h->rph)) +
+				float y = top + (bot - top) * f + amp * sinf(u * A / wl + h->rph + k * 1.7f - s->rip_ph + 0.6f * us_noise2(u * 6.0f, k * 0.7f + h->rph)) +
 					  0.003f * us_noise2(u * 3.0f + k * 0.3f, h->rph);
 				float vis = us_smooth(0.0f, 0.12f, (u - u0) / (u1 - u0));
 				vis *= us_smooth(0.004f, 0.03f + 0.02f * (li - 2), bot - top); /* fade where the face narrows to a point */
@@ -968,7 +1097,7 @@ static void acacia(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, f
 				float yy = us_lerp(top + 0.0015f, bot - 0.001f, b * b);
 				float xx = cx + a * hw;
 				float ln = hw * (0.03f + 0.05f * hashf(hh + 2));
-				float shim = 0.0012f * us_noise2(k * 0.37f, (float)ctx->t * 1.1f);
+				float shim = (0.0012f + 0.0025f * s->sh) * us_noise2(k * 0.37f, (float)ctx->t * (1.1f + 2.0f * s->sh));
 				oline(s, c, xx - ln + shim, yy, xx + ln + shim, yy + 0.0008f * (hashf(hh + 3) - 0.5f),
 				      bv * (0.7f - 0.4f * b) * (0.85f + 0.3f * a * lead), US_MAT_LEAF, occ);
 			}
@@ -1023,84 +1152,6 @@ static void acacia_shadow(st_t *s, const us_ctx *ctx, us_canvas *c, const light_
 	}
 }
 
-/* ---- the caravan: camels walking the middle crests --------------------------------------------- */
-
-static void camel(const st_t *s, us_canvas *c, float x, float y, float k, float d, float ph, float v, const short *occ, int crisp)
-{
-	/* long legs in a pacing gait, a deep body under one hump, a long neck dipping forward to a small head */
-#define P(ax, ay) (x + d * (ax) * k), (y - (ay) * k)
-	static const float back[][2] = {{-0.46f, 0.6f}, {-0.42f, 0.72f}, {-0.26f, 0.86f}, {-0.08f, 0.97f}, {0.08f, 0.9f},
-					{0.24f, 0.76f}, {0.34f, 0.72f}, {0.5f, 0.66f}, {0.6f, 0.72f}, {0.66f, 0.86f}, {0.76f, 0.88f}, {0.84f, 0.84f}};
-	static const float belly[][2] = {{-0.46f, 0.6f}, {-0.36f, 0.5f}, {0.0f, 0.47f}, {0.3f, 0.52f}, {0.44f, 0.58f}, {0.58f, 0.64f},
-					 {0.68f, 0.8f}, {0.84f, 0.84f}};
-	for (int i = 0; i + 1 < 12; i++)
-		oline(s, c, P(back[i][0], back[i][1]), P(back[i + 1][0], back[i + 1][1]), v, US_MAT_ACCENT, occ);
-	for (int i = 0; i + 1 < 8; i++)
-		oline(s, c, P(belly[i][0], belly[i][1]), P(belly[i + 1][0], belly[i + 1][1]), v * 0.8f, US_MAT_ACCENT, occ);
-	if (crisp) /* fill the body at pixel scale */
-		for (int q = 0; q < 4; q++)
-			oline(s, c, P(-0.36f, 0.56f + 0.08f * q), P(0.3f - 0.1f * q, 0.58f + 0.08f * q), v, US_MAT_ACCENT, occ);
-	oline(s, c, P(-0.46f, 0.62f), P(-0.5f, 0.42f), v * 0.6f, US_MAT_ACCENT, occ); /* tail */
-	for (int l = 0; l < 4; l++) {
-		float lx = l < 2 ? 0.26f + 0.06f * l : -0.36f + 0.07f * (l - 2);
-		float sw = sinf(ph + ((l & 1) ? US_PI : 0.0f)); /* pacing: both legs of a side move together */
-		float foot = lx + 0.13f * sw, knee = lx + 0.03f * sw + (l < 2 ? 0.02f : -0.02f);
-		float lift = 0.05f * us_sat(sw);
-		oline(s, c, P(lx, 0.52f), P(knee, 0.26f + lift), v * 0.9f, US_MAT_ACCENT, occ);
-		oline(s, c, P(knee, 0.26f + lift), P(foot, lift), v * 0.9f, US_MAT_ACCENT, occ);
-	}
-#undef P
-}
-
-static void caravan(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
-{
-	float A = ctx->aspect, S = c->s;
-	if (!s->car_on) {
-		s->car_wait -= ctx->dt;
-		if (s->car_wait > 0)
-			return;
-		s->car_on = 1;
-		s->car_dir = us_rand(&s->rng) < 0.6f ? 1.0f : -1.0f;
-		s->car_u = s->car_dir > 0 ? -0.08f : 1.08f;
-		s->car_n = 3 + (int)(us_rand(&s->rng) * 3.0f);
-	}
-	s->car_u += s->car_dir * 0.0042f * ctx->dt;
-	s->car_ph += ctx->dt * 3.4f;
-	if (s->car_u < -0.15f || s->car_u > 1.15f) {
-		s->car_on = 0;
-		s->car_wait = us_randr(&s->rng, 25.0f, 70.0f);
-		return;
-	}
-	float k = ctx->crisp ? 0.034f : 0.03f, gap = k * 1.45f / A;
-	float v = 0.36f + 0.25f * (L->Ia + 0.4f * L->Ik);
-	const short *occ = s->occ[2];
-	int W = c->w < MAXCOL ? c->w : MAXCOL;
-	for (int i = 0; i <= s->car_n; i++) {
-		float u = s->car_u - s->car_dir * gap * i;
-		int px = (int)(u * A * S);
-		if (px < 0 || px >= W)
-			continue;
-		float y = s->sil[2][px] + 0.0015f;
-		if (i == 0) { /* the guide, on foot, a little ahead */
-			float hx = u * A + s->car_dir * 0.01f;
-			float bob = 0.0008f * fabsf(sinf(s->car_ph * 1.3f));
-			oline(s, c, hx, y, hx, y - 0.016f - bob, v, US_MAT_ACCENT, occ);
-			oline(s, c, hx - 0.003f, y, hx, y - 0.01f, v * 0.8f, US_MAT_ACCENT, occ); /* robe */
-			oline(s, c, hx + 0.003f, y, hx, y - 0.01f, v * 0.8f, US_MAT_ACCENT, occ);
-			oput(s, c, (int)(hx * S), (int)((y - 0.019f - bob) * S), v, US_MAT_ACCENT, occ);
-			/* the lead rope back to the first camel */
-			oline(s, c, hx - s->car_dir * 0.002f, y - 0.01f, (u - s->car_dir * gap) * A + s->car_dir * k * 0.75f, y - 0.019f, v * 0.4f,
-			      US_MAT_ACCENT, occ);
-			continue;
-		}
-		float ph = s->car_ph + i * 1.9f;
-		camel(s, c, u * A, y - 0.0007f * fabsf(sinf(ph)), k, s->car_dir, ph, v, occ, ctx->crisp);
-		if (i < s->car_n) /* a rope to the next */
-			oline(s, c, (u - s->car_dir * 0.45f * k / A) * A, y - 0.6f * k, (u - s->car_dir * gap) * A + s->car_dir * 0.8f * k, y - 0.9f * k,
-			      v * 0.35f, US_MAT_ACCENT, occ);
-	}
-}
-
 /* ---- sand in the air ---------------------------------------------------------------------------- */
 
 static void emit(st_t *s, int lay, float x, float y, float vx, float vy, float life, float v)
@@ -1139,8 +1190,8 @@ static void sand(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, flo
 {
 	us_rng *r = &s->rng;
 	float dt = ctx->dt;
-	/* steady streaming off the crests: wind + loudness */
-	s->emit_acc += dt * (70.0f + 200.0f * wind * wind) * (0.5f + dens);
+	/* steady streaming off the crests: wind + loudness, and the gust tears much more off (the ripple a little) */
+	s->emit_acc += dt * (25.0f + 150.0f * wind * wind + 430.0f * s->gu + 140.0f * s->ri + 120.0f * s->fl) * (0.5f + dens);
 	while (s->emit_acc >= 1.0f) {
 		s->emit_acc -= 1.0f;
 		int li = 1 + (int)(us_rand(r) * 3.999f);
@@ -1149,8 +1200,9 @@ static void sand(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, flo
 		float x, y;
 		crest_point(s, l, li, h, &x, &y, A);
 		float ds = 0.4f + 0.2f * li;
-		emit(s, li, x, y, (0.03f + 0.09f * wind) * ds * us_randr(r, 0.6f, 1.4f) * (0.8f + 0.4f * s->wid),
-		     -us_randr(r, 0.0f, 0.02f + 0.03f * s->cen) * ds, us_randr(r, 0.9f, 2.4f), us_randr(r, 0.35f, 0.75f));
+		float g = gust_at(s, x);
+		emit(s, li, x, y, (0.03f + 0.09f * wind + 0.2f * g) * ds * us_randr(r, 0.6f, 1.4f) * (0.8f + 0.4f * s->wid),
+		     -us_randr(r, 0.0f, 0.02f + 0.03f * s->cen + 0.05f * g) * ds, us_randr(r, 0.9f, 2.4f), us_randr(r, 0.35f, 0.75f) * (1.0f + 0.5f * g));
 	}
 	float lightv = 0.45f + 0.5f * (L->Ia + 0.6f * L->Ik);
 	for (int i = 0; i < MAXP; i++) {
@@ -1195,8 +1247,8 @@ static void avalanches(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *
 		float qu = us_lerp(h->cx + h->wr, crest_ex(h), a->s), qy = hump_toe(h, l->base, qu);
 		float dx = (qu - pu) * A, dy = qy - py;
 		float front = 1.0f - expf(-a->age / 0.45f);
-		float bright = (a->age < 0.05f ? a->age / 0.05f : 1.0f) * expf(-a->age / 0.9f) + 0.18f * expf(-a->age / 3.0f);
-		float lb = LBRI[a->lay] * (0.55f + 0.4f * us_sat(L->Ia + L->Ik));
+		float bright = us_smooth(0.0f, 0.35f, a->age) * (expf(-a->age / 1.1f) + 0.18f * expf(-a->age / 3.0f));
+		float lb = LBRI[a->lay] * (0.55f + 0.4f * us_sat(L->Ia + L->Ik)) * (0.6f + 0.8f * a->str);
 		const short *occ = s->occ[a->lay];
 		uint8_t m = L->warm > 0.45f ? US_MAT_LIGHT : US_MAT_EARTH;
 		float wdt = 0.02f + 0.012f * (a->lay - 2);
@@ -1247,6 +1299,7 @@ static void start_avalanche(st_t *s, float strength, float A)
 	a->hi = (int)(us_rand(r) * s->lay[a->lay].n) % s->lay[a->lay].n;
 	a->s = us_randr(r, 0.06f, a->lay == 4 ? 0.35f : 0.55f);
 	a->age = 0.0f;
+	a->str = us_sat(strength);
 	a->on = 1;
 	/* a puff of sand thrown up where it breaks away */
 	const layer_t *l = &s->lay[a->lay];
@@ -1257,7 +1310,7 @@ static void start_avalanche(st_t *s, float strength, float A)
 	if (py < sil)
 		py = sil;
 	float ds = 0.4f + 0.2f * a->lay;
-	int n = (int)(10 + 22 * strength);
+	int n = (int)(6 + 12 * strength);
 	for (int k = 0; k < n; k++)
 		emit(s, a->lay, pu * A + us_randr(r, -0.004f, 0.004f), py - 0.002f, us_randr(r, 0.02f, 0.12f) * ds, -us_randr(r, 0.01f, 0.05f) * ds,
 		     us_randr(r, 0.5f, 1.2f), us_randr(r, 0.6f, 1.0f));
@@ -1368,9 +1421,10 @@ static void sky(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, floa
 		if (sv > 0.01f) {
 			int ns = (int)(NSTAR * (0.5f + 0.5f * dens));
 			for (int i = 0; i < ns; i++) {
-				float tw = 0.75f + 0.25f * us_noise2(s->stw[i], (float)ctx->t * (0.5f + s->sm[i]));
-				if (hat > 0.02f && hashf((uint32_t)i * 977u + s->hat_seed) < 0.12f)
-					tw += 1.8f * hat;
+				float tw = 0.8f + (0.08f + 0.17f * s->fl) * us_noise2(s->stw[i], (float)ctx->t * (0.5f + s->sm[i]));
+				/* the shimmer: a scatter of stars swells and fades, each on its own slow noise */
+				if (hat > 0.02f && hashf((uint32_t)i * 977u) < 0.3f)
+					tw += 1.4f * hat * us_sat(0.2f + 0.9f * us_noise2(s->stw[i] * 3.0f, s->dr * 1.3f));
 				float v = s->sm[i] * sv * tw;
 				float x = s->su[i] * A, y = s->sy[i];
 				us_point(c, x, y, crisp ? 0.003f : (s->sm[i] > 0.75f ? 0.0016f : 0.001f), v, US_MAT_LIGHT);
@@ -1467,7 +1521,7 @@ static void tufts(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, fl
 			float a = (hashf(h) - 0.5f) * 1.1f; /* splay */
 			float len = s->th[i] * (0.45f + 0.65f * hashf(h + 1));
 			float ph = hashf(h + 2) * 6.0f;
-			float bend = 0.08f + 0.28f * wind + 0.06f * us_noise2(ph, (float)ctx->t * (0.8f + 1.5f * wind));
+			float bend = 0.04f + 0.9f * lean_at(s, x + 0.01f * b, ph) + 0.06f * us_noise2(ph, (float)ctx->t * (0.8f + 1.5f * wind));
 			float x0 = x + (hashf(h + 3) - 0.5f) * (ctx->crisp ? 0.03f : 0.01f), y0 = y;
 			float px_ = x0, py_ = y0;
 			for (int q = 1; q <= 5; q++) {
@@ -1509,7 +1563,7 @@ static void veils(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
 	enum { VW = 72, VH = 28 };
 	float f[VW * VH];
 	float A = ctx->aspect, y0 = HY - 0.03f;
-	float amt = (0.04f + 0.08f * s->wind) * (0.5f + 0.5f * (L->Ia + L->Ik));
+	float amt = (0.03f + 0.06f * s->wind + 0.07f * s->fl) * (0.5f + 0.5f * (L->Ia + L->Ik));
 	for (int j = 0; j < VH; j++) {
 		float y = y0 + (1.0f - y0) * (j + 0.5f) / VH;
 		for (int i = 0; i < VW; i++) {
@@ -1733,14 +1787,22 @@ static void life_create(st_t *s)
 		s->pm_lean[i] = us_randr(r, -0.25f, 0.25f) + (i - 2) * 0.06f;
 	}
 	for (int i = 0; i < NSUC; i++) {
-		s->su_u[i] = i < 3 ? us_randr(r, 0.47f, 0.62f) : us_randr(r, 0.24f, 0.5f);
+		s->su_u[i] = i < 7 ? us_randr(r, 0.47f, 0.63f) : (i & 1 ? us_randr(r, 0.04f, 0.5f) : us_randr(r, 0.62f, 0.97f));
 		s->su_f[i] = us_randr(r, 0.3f, 0.9f);
 		s->su_sz[i] = us_randr(r, 0.7f, 1.2f);
 	}
 	for (int i = 0; i < NLILY; i++) {
-		s->li_u[i] = i < 3 ? us_randr(r, 0.47f, 0.63f) : us_randr(r, 0.26f, 0.5f);
+		s->li_u[i] = i < 5 ? us_randr(r, 0.47f, 0.63f) : (i & 1 ? us_randr(r, 0.2f, 0.5f) : us_randr(r, 0.66f, 0.95f));
 		s->li_f[i] = us_randr(r, 0.35f, 0.95f);
 		s->li_ph[i] = us_rand(r) * 20.0f;
+	}
+	/* the oasis edge: in the gap between the hero dunes, on the middle range */
+	s->op_u = us_randr(r, 0.47f, 0.5f);
+	for (int i = 0; i < NOP; i++) {
+		float f = (i + 0.5f) / NOP - 0.5f;
+		s->op_du[i] = f * 0.095f + us_randr(r, -0.006f, 0.006f);
+		s->op_h[i] = us_randr(r, 0.035f, 0.06f) * (1.15f - 0.6f * fabsf(f));
+		s->op_lean[i] = f * 0.7f + us_randr(r, -0.2f, 0.2f);
 	}
 	s->ow.look_t = 1.0f;
 }
@@ -1748,8 +1810,9 @@ static void life_create(st_t *s)
 /* eyeshine: a hat makes an animal's eye flash (a tiny four-ray sparkle; a plus of pixels in pixel styles) */
 static void eyeshine(const st_t *s, us_canvas *c, float x, float y, float e, int crisp, const short *occ)
 {
-	if (e < 0.15f)
+	if (e < 0.1f)
 		return;
+	e *= us_smooth(0.1f, 0.35f, e); /* fades in, never pops */
 	float S = c->s;
 	if (crisp) {
 		int px = (int)(x * S), py = (int)(y * S);
@@ -1782,7 +1845,7 @@ static void fox_update(st_t *s, const us_ctx *ctx, float snare, int snap, float 
 			f->tst = 0.0f; /* now and then it decides to stop and look */
 	}
 	f->hold -= rdt;
-	f->alert = us_approach(f->alert, f->hold > 0 ? 1.0f : 0.0f, f->hold > 0 ? 0.03f : 0.3f, rdt);
+	f->alert = us_approach(f->alert, f->hold > 0 ? 1.0f : 0.0f, f->hold > 0 ? 0.12f : 0.4f, rdt);
 	f->tst -= dt * (1.0f - 0.8f * f->alert);
 	if (f->tst <= 0) {
 		if (f->st == 0) {
@@ -1905,7 +1968,7 @@ static void jerb_hop(st_t *s, jerb_t *j, float strength)
 			j->d = o->u < j->u ? 1.0f : -1.0f;
 	}
 	j->hp = 0.0f;
-	j->hdur = us_randr(r, 0.13f, 0.18f);
+	j->hdur = us_randr(r, 0.32f, 0.42f);
 	j->hlen = us_randr(r, 0.012f, 0.03f) * (0.6f + 0.7f * strength);
 	j->hh = us_randr(r, 0.012f, 0.022f) * (0.6f + 0.8f * strength);
 	j->hdf = us_randr(r, -0.12f, 0.12f);
@@ -1918,15 +1981,15 @@ static void jerb_update(st_t *s, const us_ctx *ctx, us_canvas *c, int kicked, fl
 	for (int i = 0; i < NJB; i++) {
 		jerb_t *j = &s->jb[i];
 		if (j->hp >= 0) {
-			float p0 = j->hp;
+			float p0 = us_smooth(0.0f, 1.0f, j->hp); /* eased: it gathers, bounds and lands softly */
 			j->hp += rdt / j->hdur;
-			float p1 = j->hp > 1.0f ? 1.0f : j->hp;
+			float p1 = us_smooth(0.0f, 1.0f, j->hp > 1.0f ? 1.0f : j->hp);
 			j->u += j->d * j->hlen * (p1 - p0) / A;
 			j->f = us_clampf(j->f + j->hdf * (p1 - p0), 0.15f, 0.85f);
 			if (j->hp >= 1.0f) {
 				j->hp = -1.0f;
 				j->ear = 0.0f;
-				j->wait = us_randr(r, 3.0f, 8.0f) * (1.3f - 0.6f * lvl);
+				j->wait = us_randr(r, 12.0f, 28.0f) * (1.3f - 0.6f * lvl);
 			}
 		} else {
 			j->wait -= dt * us_smooth(0.15f, 0.5f, ctx->a->active); /* the quiet keeps them still */
@@ -1948,6 +2011,7 @@ static void jerb_update(st_t *s, const us_ctx *ctx, us_canvas *c, int kicked, fl
 		if (snap && snare > 0.15f && j->hp < 0)
 			j->al = 1.0f + 0.6f * snare;
 		j->al = fmaxf(j->al - rdt * 1.6f, 0.0f);
+		j->alv = us_approach(j->alv, us_smooth(0.0f, 0.3f, j->al), 0.12f, rdt);
 	}
 }
 
@@ -1973,7 +2037,7 @@ static void jerb_draw(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L
 		/* idle: sitting up on its long feet, a little grooming bob */
 		float gr = p < 0 ? us_smooth(0.6f, 1.0f, sinf(j->groom * 2.3f)) : 0.0f;
 		xf_t t = {j->u * A, gy - air + 0.5f / S, j->d * k, k, 0.0f};
-		float up = us_smooth(0.0f, 0.3f, j->al); /* startled: up on its haunches */
+		float up = j->alv; /* startled: up on its haunches (eased) */
 		gr *= 1.0f - up;
 		float tilt = (0.55f + 0.5f * up) * (1.0f - st) - 0.15f * st;
 		ell_t e[8];
@@ -2171,10 +2235,11 @@ static void owl(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, floa
 		if (snap && snare > 0.2f) {
 			o->look_tg = us_rand(r) < 0.5f ? -1.0f : 1.0f;
 			o->look_t = us_randr(r, 0.8f, 1.6f);
-			o->flare = fmaxf(o->flare, 0.5f + 0.5f * snare);
+			o->flare_t = fmaxf(o->flare_t, 0.5f + 0.5f * snare);
 		}
-		o->look = us_approach(o->look, o->look_tg, 0.06f, rdt);
-		o->flare = us_approach(o->flare, 0.0f, 0.25f, rdt);
+		o->look = us_approach(o->look, o->look_tg, 0.14f, rdt);
+		o->flare_t = us_approach(o->flare_t, 0.0f, 0.5f, rdt);
+		o->flare = us_approach(o->flare, o->flare_t, 0.1f, rdt);
 		o->blink -= dt;
 		if (o->blink < -us_randr(r, 4.0f, 12.0f))
 			o->blink = 0.12f;
@@ -2257,6 +2322,81 @@ static void owl(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, floa
 #undef RY
 }
 
+/* ---- life: a small herd of wild camels walking the middle crests ------------------------------------ */
+
+static void camel(const st_t *s, us_canvas *c, float X, float Y, float k, float d, float sl, float ph, float fill, float line,
+		  const short *occ, int crisp)
+{
+	/* a deep body under one hump, long legs in a pacing gait, a long neck dipping forward to a small head */
+	xf_t t = {X, Y, d * k, k, sl};
+	ell_t e[16];
+	int n = 0;
+	float nod = 0.04f * sinf(ph * 2.0f);
+	xf_ell(&t, &e[n++], -0.02f, 0.6f, 0.44f, 0.15f, 0.04f);         /* body */
+	xf_ell(&t, &e[n++], -0.06f, 0.75f, 0.22f, 0.15f, 0.0f);         /* hump */
+	xf_ell(&t, &e[n++], 0.28f, 0.6f, 0.15f, 0.14f, 0.0f);           /* chest */
+	xf_cap(&t, &e[n++], 0.36f, 0.64f, 0.6f, 0.82f - nod, 0.065f);   /* neck, up */
+	xf_cap(&t, &e[n++], 0.6f, 0.82f - nod, 0.7f, 0.86f - nod, 0.06f); /* throat to poll */
+	xf_ell(&t, &e[n++], 0.77f, 0.85f - nod, 0.11f, 0.055f, -0.25f); /* head */
+	xf_cap(&t, &e[n++], -0.44f, 0.64f, -0.5f, 0.44f, crisp ? 0.04f : 0.025f); /* tail */
+	for (int l = 0; l < 4; l++) {
+		float lx = l < 2 ? 0.25f + 0.07f * l : -0.33f + 0.07f * (l - 2);
+		float sw = sinf(ph + ((l & 1) ? US_PI : 0.0f)); /* pacing: both legs of a side move together */
+		float foot = lx + 0.13f * sw, knee = lx + 0.03f * sw + (l < 2 ? 0.02f : -0.02f);
+		float lift = 0.05f * us_sat(sw);
+		float lw = crisp ? 0.06f : 0.045f;
+		xf_cap(&t, &e[n++], lx, 0.56f, knee, 0.27f + lift, lw * 1.2f);
+		xf_cap(&t, &e[n++], knee, 0.27f + lift, foot, 0.02f + lift, lw);
+	}
+	blob(s, c, e, n, fill, line, US_MAT_ACCENT, occ, crisp);
+}
+
+static void herd(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
+{
+	float A = ctx->aspect, S = c->s;
+	if (!s->car_on) {
+		s->car_wait -= ctx->dt;
+		if (s->car_wait > 0)
+			return;
+		s->car_on = 1;
+		s->car_dir = us_rand(&s->rng) < 0.6f ? 1.0f : -1.0f;
+		s->car_u = s->car_dir > 0 ? -0.08f : 1.08f;
+		s->car_n = 2 + (int)(us_rand(&s->rng) * 3.0f);
+		for (int i = 0; i < 6; i++)
+			s->car_sz[i] = us_rand(&s->rng) < 0.25f ? 0.62f : us_randr(&s->rng, 0.88f, 1.05f); /* a calf now and then */
+	}
+	/* they amble, a touch quicker as the music fills */
+	float pace = 0.6f + 0.6f * s->fl;
+	s->car_u += s->car_dir * 0.004f * pace * ctx->dt;
+	s->car_ph += ctx->dt * 3.2f * pace;
+	if (s->car_u < -0.2f || s->car_u > 1.2f) {
+		s->car_on = 0;
+		s->car_wait = us_randr(&s->rng, 25.0f, 70.0f);
+		return;
+	}
+	float k0 = ctx->crisp ? 0.036f : 0.03f, gap = k0 * 1.5f / A;
+	float bv = (0.3f + 0.22f * (L->Ia + 0.4f * L->Ik)) * (0.65f + 0.6f * s->lvl);
+	float fill = ctx->crisp ? 0.34f + 0.3f * bv : 0.012f, line = 0.36f + 0.3f * bv;
+	const short *occ = s->occ[2];
+	int W = c->w < MAXCOL ? c->w : MAXCOL;
+	float off = 0.0f;
+	for (int i = 0; i < s->car_n; i++) {
+		float k = k0 * (s->car_sz[i] > 0.0f ? s->car_sz[i] : 1.0f);
+		/* a loose string: each keeps its own little lag that wanders */
+		float u = s->car_u - s->car_dir * (off + 0.25f * gap * us_noise2(i * 3.7f, s->T * 0.05f));
+		off += gap * (0.75f + 0.45f * (k / k0));
+		int px = (int)(u * A * S);
+		if (px < 1 || px >= W - 1)
+			continue;
+		float x = u * A;
+		float gb = gnd(s, 2, x - 0.3f * k, c), gf = gnd(s, 2, x + 0.3f * k, c);
+		float sl = us_clampf((gf - gb) / (0.6f * k), -0.6f, 0.6f);
+		float ph = s->car_ph + i * 1.9f;
+		float y = 0.5f * (gb + gf) + 0.0012f - 0.0007f * k / k0 * fabsf(sinf(ph));
+		camel(s, c, x, y, k, s->car_dir, sl, ph, fill, line, occ, ctx->crisp);
+	}
+}
+
 /* ---- life: plants in the hollows, a far oasis ----------------------------------------------------- */
 
 static void palms(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
@@ -2266,8 +2406,8 @@ static void palms(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
 	int crisp = ctx->crisp;
 	float gy = s->lay[1].base + 0.002f;
 	float v = (crisp ? 0.5f : 0.3f) + 0.12f * (L->Ia + 0.5f * L->Ik);
-	float sway = 0.04f * s->wind;
-	/* the pool: a thin bright line at their feet that shimmers on the hats */
+	float sway = 0.03f * s->wind + 0.05f * gust_at(s, s->oasis_u * A);
+	/* the pool: a thin bright line at their feet that shimmers with the hats */
 	float cx = s->oasis_u * A;
 	float pw = 0.035f;
 	float wv = (crisp ? 0.5f : 0.22f) + 0.25f * L->night * 0.5f + 0.35f * s->hat_e;
@@ -2304,6 +2444,321 @@ static void palms(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
 	}
 }
 
+/* a tiny occluded dot (flower heads, florets): MAX blend, or overwrite in the pixel silhouettes */
+static void odot(const st_t *s, us_canvas *c, float x, float y, float r, float v, uint8_t m, const short *occ)
+{
+	float S = c->s;
+	int R = (int)ceilf(r * S);
+	int cx = (int)floorf(x * S), cy = (int)floorf(y * S);
+	if (R <= 0 || c->crisp) {
+		oput(s, c, cx, cy, v, m, occ);
+		return;
+	}
+	float rr = r * S;
+	for (int j = -R; j <= R; j++)
+		for (int i = -R; i <= R; i++) {
+			float d = sqrtf((float)(i * i + j * j));
+			if (d > rr + 0.5f)
+				continue;
+			oput(s, c, cx + i, cy + j, v * us_sat(rr + 0.5f - d), m, occ);
+		}
+}
+
+/* a tussock of desert grass: pointed blades fanned from a root, leaning with the wind; Ink: dark-filled with a
+ * lit rim along the blade tips (it hides the sand and ripples behind it); Pixel: the blades alone */
+static void tussock(st_t *s, us_canvas *c, float x, float y, float H, float Wd, int nb, uint32_t h, float fillv, float rimv,
+		    uint8_t m, const short *occ, int crisp)
+{
+	float pts[2 * 34], tips[2 * 34];
+	int n = 0, nt = 0;
+	if (nb > 15)
+		nb = 15;
+	pts[n * 2] = x - Wd * 0.55f;
+	pts[n * 2 + 1] = y + 0.002f;
+	n++;
+	for (int b = 0; b < nb; b++) {
+		uint32_t hb = h + (uint32_t)b * 7919u;
+		float f = (b + 0.5f) / nb - 0.5f;
+		float bx = x + f * Wd;
+		float th = H * (0.5f + 0.5f * (1.0f - 4.0f * f * f)) * (0.7f + 0.5f * hashf(hb));
+		float ang = 1.1f * f + us_clampf(lean_at(s, bx, hashf(hb + 1) * 9.0f) * (0.8f + 0.4f * hashf(hb + 2)), -0.3f, 1.25f);
+		float tx = bx + sinf(ang) * th, ty = y - cosf(ang) * th;
+		if (crisp) {
+			float mx = bx + sinf(ang * 0.5f) * th * 0.5f, my = y - cosf(ang * 0.5f) * th * 0.5f;
+			oline(s, c, bx, y, mx, my, rimv * 0.85f, m, occ);
+			oline(s, c, mx, my, tx, ty, rimv, (b & 1) ? US_MAT_LIGHT : m, occ);
+			continue;
+		}
+		pts[n * 2] = tx;
+		pts[n * 2 + 1] = ty;
+		n++;
+		tips[nt * 2] = tx;
+		tips[nt * 2 + 1] = ty;
+		nt++;
+		if (b < nb - 1) {
+			float nx = x + (f + 0.5f / nb) * Wd + sinf(ang) * H * 0.12f, ny = y - H * (0.12f + 0.12f * hashf(hb + 3));
+			pts[n * 2] = nx;
+			pts[n * 2 + 1] = ny;
+			n++;
+			tips[nt * 2] = nx;
+			tips[nt * 2 + 1] = ny;
+			nt++;
+		}
+	}
+	if (crisp)
+		return;
+	pts[n * 2] = x + Wd * 0.55f;
+	pts[n * 2 + 1] = y + 0.002f;
+	n++;
+	ofill_poly(c, pts, n, fillv, m, occ);
+	opoly(s, c, tips, nt, rimv, m, occ);
+}
+
+/* grass on the dunes: tussocks along the windward backs and up onto the crests (some on the skyline itself) */
+static void crest_grass(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, int li, float dens)
+{
+	const layer_t *l = &s->lay[li];
+	float A = ctx->aspect;
+	int crisp = ctx->crisp;
+	float winter = us_world_season_w(ctx->w, 3), spring = us_world_season_w(ctx->w, 0);
+	float wet = us_smooth(0.25f, 0.6f, ctx->w->moisture);
+	const short *occ = s->occ[li];
+	float lift = (0.72f + 0.45f * s->lvl + 0.2f * s->fl);
+	float lt = 0.55f + 0.45f * us_sat(L->Ia + 0.6f * L->Ik);
+	float fillv = crisp ? 0.0f : 0.012f + 0.006f * (li - 2);
+	/* pixel: darker blades on the bright day sand, lighter ones on the night sand */
+	float dayk = us_smooth(0.2f, 0.6f, ctx->w->daylight);
+	float rimv = crisp ? us_lerp(STEP3, STEP2 * 0.8f, dayk) : (0.3f + 0.12f * (li - 2)) * lt * lift;
+	uint8_t m = winter > 0.6f ? US_MAT_LIGHT : US_MAT_LEAF;
+	static const float HS[3] = {0.012f, 0.022f, 0.034f};
+	static const int NCL[3] = {7, 13, 9};
+	float sz = HS[li - 2] * (crisp ? 1.35f : 1.0f) * (0.85f + 0.3f * us_sat(spring + wet)) * (1.0f - 0.3f * winter);
+	for (int hi = 0; hi < l->n; hi++) {
+		const hump_t *h = &l->h[hi];
+		int nc = (int)(NCL[li - 2] * (0.45f + 1.1f * dens) * (li == 4 && hi == 0 ? 1.6f : 1.0f));
+		for (int k = 0; k < nc; k++) {
+			uint32_t hh = (uint32_t)(k * 2654435761u) ^ (uint32_t)(hi * 40503 + li * 9973);
+			float u = h->cx - h->wl * (0.04f + 0.8f * hashf(hh));
+			if (u < -0.02f || u > 1.02f)
+				continue;
+			float base = base_y(l, li, u);
+			float top = hump_sil(h, base, u), bot = hump_toe(h, base, u);
+			if (top > 8.0f || bot - top < 0.004f)
+				continue;
+			float f = hashf(hh + 1);
+			f = f < 0.3f ? 0.0f : f * f * 0.55f; /* a third right on the skyline, the rest down the face */
+			float x = u * A, y = top + (bot - top) * f + 0.0015f;
+			float H = sz * (0.6f + 0.7f * hashf(hh + 2)) * (1.0f - 0.35f * f);
+			tussock(s, c, x, y, H, H * (1.1f + 0.5f * hashf(hh + 3)), crisp ? 4 : 7 + (int)(4 * hashf(hh + 4)), hh, fillv, rimv, m, occ, crisp);
+		}
+	}
+}
+
+/* the desert in bloom: low cushions in drifts across the floor, starred with flowers that nod on the ripple */
+static void desert_bloom(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, int li, float dens)
+{
+	float A = ctx->aspect;
+	int crisp = ctx->crisp;
+	us_world *w = ctx->w;
+	float spring = us_world_season_w(w, 0), winter = us_world_season_w(w, 3);
+	float wet = us_smooth(0.25f, 0.65f, w->moisture);
+	float amt = us_sat(0.5f + 0.4f * spring + 0.5f * wet - 0.6f * winter);
+	if (amt < 0.05f)
+		return;
+	const short *occ = s->occ[li];
+	float lt = 0.55f + 0.45f * us_sat(L->Ia + 0.6f * L->Ik);
+	float fillv = crisp ? 0.0f : 0.012f;
+	float rimv = crisp ? STEP2 : (0.28f + 0.1f * (li - 3)) * lt * (0.75f + 0.4f * s->lvl);
+	float flv = us_sat((0.5f + 0.3f * s->fl + 0.2f * s->swl) * lt * (crisp ? 1.6f : 1.0f));
+	int n = (int)(NBLOOM * (0.25f + 0.75f * dens) * (li == 3 ? 0.55f : 1.0f));
+	float sc = (li == 3 ? 0.006f : 0.011f) * (crisp ? 1.3f : 1.0f);
+	for (int i = 0; i < n; i++) {
+		uint32_t hh = (uint32_t)(i * 2246822519u) ^ (uint32_t)(li * 3266489917u);
+		float u = hashf(hh);
+		/* drifts: patches where the noise allows, wider when it has rained */
+		if (us_noise2(u * 7.0f, li * 3.1f + 0.5f) < 0.25f - 0.55f * amt)
+			continue;
+		float x = u * A, y;
+		if (li == 4) {
+			float g = gnd(s, 4, x, c);
+			y = g + 0.012f + 0.1f * hashf(hh + 1) * hashf(hh + 1);
+		} else {
+			y = s->lay[3].base + 0.003f + 0.07f * hashf(hh + 1);
+			if (y < gnd(s, 3, x, c) + 0.004f)
+				continue;
+		}
+		if (y > 0.985f)
+			continue;
+		float r = sc * (0.6f + 0.7f * hashf(hh + 2)) * (0.8f + 0.25f * (y - 0.7f) / 0.3f);
+		uint8_t fm = hashf(hh + 3) < 0.6f ? US_MAT_BLOOM : US_MAT_LIGHT;
+		if (crisp) {
+			oline(s, c, x - r, y, x + r, y, rimv, US_MAT_LEAF, occ);
+		} else {
+			ofill_ell(c, x, y - r * 0.18f, r, r * 0.42f, fillv, US_MAT_LEAF, occ);
+			float pl[2 * 9];
+			for (int k = 0; k < 9; k++) {
+				float an = US_PI * (1.0f + k / 8.0f);
+				pl[2 * k] = x + cosf(an) * r;
+				pl[2 * k + 1] = y - r * 0.18f + sinf(an) * r * 0.42f * ((k & 1) ? 1.1f : 0.95f);
+			}
+			opoly(s, c, pl, 9, rimv, US_MAT_LEAF, occ);
+		}
+		int nf = 2 + (int)(4 * hashf(hh + 4) * amt);
+		for (int k = 0; k < nf; k++) {
+			float hx = (hashf(hh + 10 + k) - 0.5f) * 1.7f * r, hy = -r * (0.35f + 0.55f * hashf(hh + 20 + k));
+			float fx = x + hx + lean_at(s, x + hx, k) * r * 0.45f, fy = y + hy;
+			float tw = 0.8f + 0.35f * s->sh * us_noise2(i * 1.3f + k, s->dr * 2.0f);
+			if (!crisp)
+				oline(s, c, x + hx * 0.6f, y - r * 0.15f, fx, fy, rimv * 0.6f, US_MAT_LEAF, occ);
+			odot(s, c, fx, fy, crisp ? 0.0f : 0.0011f + 0.0008f * (li - 3), us_sat(flv * tw), fm, occ);
+		}
+	}
+}
+
+/* the oasis edge on the middle range: a pool among date palms, reeds and tamarisk scrub */
+static void oasis(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L)
+{
+	float A = ctx->aspect;
+	int crisp = ctx->crisp;
+	const short *occ = s->occ[2];
+	float cx = s->op_u * A, gy = s->lay[2].base + 0.004f;
+	float lt = 0.55f + 0.45f * us_sat(L->Ia + 0.6f * L->Ik);
+	float lift = 0.75f + 0.45f * s->lvl + 0.2f * s->fl;
+	float fillv = crisp ? STEP2 * 0.85f : 0.012f;
+	float rimv = crisp ? STEP3 : 0.5f * lt * lift;
+	float t = s->t;
+	float sc = crisp ? 1.3f : 1.0f;
+	/* tamarisk scrub behind and beside the pool: rounded feathery masses */
+	for (int i = 0; i < 6; i++) {
+		uint32_t hh = (uint32_t)(i * 7919 + 31);
+		float x = cx + (hashf(hh) - 0.5f) * 0.2f * sc, R = (0.009f + 0.008f * hashf(hh + 1)) * sc;
+		float lean = gust_at(s, x) * R * 1.2f;
+		float y = gy - R * 0.5f;
+		ofill_ell(c, x + lean * 0.5f, y, R * 1.3f, R, crisp ? STEP1 * 1.2f : fillv, US_MAT_LEAF, occ);
+		float pl[2 * 11];
+		for (int k = 0; k < 11; k++) {
+			float an = US_PI * (1.05f + 0.9f * k / 10.0f);
+			float rk = 1.0f + ((k & 1) ? 0.1f + 0.08f * s->sh * sinf(t * 8.0f + k + i) : -0.04f);
+			pl[2 * k] = x + lean * 0.5f + cosf(an) * R * 1.3f * rk + lean * 0.5f * (-sinf(an));
+			pl[2 * k + 1] = y + sinf(an) * R * rk;
+		}
+		opoly(s, c, pl, 11, rimv * 0.7f, US_MAT_LEAF, occ);
+	}
+	/* the date palms, tallest at the back */
+	for (int i = 0; i < NOP; i++) {
+		float x = cx + s->op_du[i] * A * sc, h = s->op_h[i] * sc;
+		float y0 = gy + 0.002f * (i & 1);
+		float lean = s->op_lean[i] + 0.25f * gust_at(s, x);
+		/* trunk: a slim tapering column, curving with its lean */
+		float lx[6], ly[6], rx[6], ry[6];
+		float tx = x, ty = y0;
+		for (int q = 0; q <= 5; q++) {
+			float f = q / 5.0f;
+			float px = x + lean * h * f * f * 0.5f, py = y0 - h * f;
+			float wdt = (crisp ? 0.0035f : 0.0024f) * (1.0f - 0.35f * f) * sc;
+			lx[q] = px - wdt;
+			ly[q] = py;
+			rx[q] = px + wdt;
+			ry[q] = py;
+			tx = px;
+			ty = py;
+		}
+		float tr[2 * 12];
+		for (int q = 0; q <= 5; q++) {
+			tr[2 * q] = lx[q];
+			tr[2 * q + 1] = ly[q];
+			tr[2 * (11 - q)] = rx[q];
+			tr[2 * (11 - q) + 1] = ry[q];
+		}
+		ofill_poly(c, tr, 12, crisp ? STEP1 * 1.3f : fillv, US_MAT_STEM, occ);
+		if (!crisp) {
+			for (int q = 0; q < 5; q++) {
+				oline(s, c, lx[q], ly[q], lx[q + 1], ly[q + 1], rimv * 0.55f, US_MAT_STEM, occ);
+				oline(s, c, rx[q], ry[q], rx[q + 1], ry[q + 1], rimv * 0.3f, US_MAT_STEM, occ);
+				oline(s, c, lx[q], ly[q] - h * 0.1f, rx[q], ry[q] - h * 0.08f, rimv * 0.22f, US_MAT_STEM, occ); /* leaf scars */
+			}
+		}
+		/* the crown: arching fronds, dark with a lit upper edge; the gust front lifts and streams them downwind */
+		int nfr = crisp ? 7 : 11;
+		float g = gust_at(s, x);
+		for (int k = 0; k < nfr; k++) {
+			uint32_t hk = (uint32_t)(i * 131 + k * 17 + 5);
+			float a0 = -US_PI * 0.5f + (k - (nfr - 1) * 0.5f) * (US_PI * 1.05f / nfr) + 0.12f * (hashf(hk) - 0.5f);
+			float Lf = h * (0.42f + 0.18f * hashf(hk + 1));
+			float fl_ = 0.14f * s->ri * sinf(t * 6.0f + k * 1.3f + x * 20.0f);
+			float up[2 * 7], lo[2 * 7];
+			float ax = tx, ay = ty;
+			for (int q = 0; q <= 6; q++) {
+				float f = q / 6.0f;
+				float droop = 0.9f * f * f * (1.0f - 0.5f * g);
+				float dx = cosf(a0) * Lf * f + (g * 0.9f + 0.25f * s->wind + fl_) * Lf * f * f, dy = sinf(a0) * Lf * f + droop * Lf * 0.75f;
+				float px = tx + dx, py = ty + dy;
+				float ddx = px - ax, ddy = py - ay, dl = sqrtf(ddx * ddx + ddy * ddy) + 1e-6f;
+				float nx = -ddy / dl, ny = ddx / dl;
+				if (ny > 0) { /* the normal pointing up */
+					nx = -nx;
+					ny = -ny;
+				}
+				float wdt = Lf * 0.09f * sinf(US_PI * (0.15f + 0.85f * f));
+				up[2 * q] = px + nx * wdt;
+				up[2 * q + 1] = py + ny * wdt;
+				lo[2 * q] = px - nx * wdt * 0.6f;
+				lo[2 * q + 1] = py - ny * wdt * 0.6f;
+				ax = px;
+				ay = py;
+			}
+			if (crisp) {
+				opoly(s, c, up, 7, fillv * 1.2f, US_MAT_LEAF, occ);
+				opoly(s, c, lo, 7, fillv, US_MAT_LEAF, occ);
+				continue;
+			}
+			float poly[2 * 14];
+			for (int q = 0; q <= 6; q++) {
+				poly[2 * q] = up[2 * q];
+				poly[2 * q + 1] = up[2 * q + 1];
+				poly[2 * (13 - q)] = lo[2 * q];
+				poly[2 * (13 - q) + 1] = lo[2 * q + 1];
+			}
+			ofill_poly(c, poly, 14, fillv, US_MAT_LEAF, occ);
+			opoly(s, c, up, 7, rimv * (0.8f + 0.25f * s->sh), US_MAT_LEAF, occ);
+			for (int q = 1; q < 6; q += 1) /* leaflets */
+				oline(s, c, lo[2 * q], lo[2 * q + 1], lo[2 * q] - (up[2 * q] - lo[2 * q]) * 0.5f, lo[2 * q + 1] + Lf * 0.05f, rimv * 0.35f,
+				      US_MAT_LEAF, occ);
+		}
+		/* dates: a golden cluster under the crown */
+		odot(s, c, tx + 0.002f * sc, ty + 0.004f * sc, crisp ? 0.0f : 0.0016f, us_sat(rimv * 1.1f), US_MAT_BLOOM, occ);
+	}
+	/* the pool: dark water, a lit rim and glints that run along it with the shimmer */
+	float pw = 0.07f * sc, ph = 0.007f * sc;
+	ofill_ell(c, cx, gy + ph * 0.9f, pw, ph, crisp ? STEP2 : 0.02f, US_MAT_WATER, occ);
+	for (int k = 0; k < 4; k++) {
+		float yy = gy + ph * (0.3f + 0.45f * k);
+		float hw = pw * sqrtf(us_sat(1.0f - ((yy - gy - ph * 0.9f) / ph) * ((yy - gy - ph * 0.9f) / ph))) * 0.95f;
+		int ns = crisp ? 6 : 14;
+		for (int q = 0; q < ns; q++) {
+			float x0 = cx - hw + 2.0f * hw * q / ns, x1 = x0 + 2.0f * hw / ns * 0.7f;
+			float gl = 0.5f + 0.5f * sinf(x0 * 60.0f - s->dr * 3.0f + k * 1.7f);
+			float v = (crisp ? 0.45f : 0.14f) * lt + (0.15f + 0.6f * s->sh) * gl * gl * lt + 0.25f * s->hat_e * gl;
+			oline(s, c, x0, yy, x1, yy, us_sat(v), US_MAT_WATER, occ);
+		}
+	}
+	/* reeds and rushes crowding the margin */
+	int nr = crisp ? 14 : 34;
+	for (int i = 0; i < nr; i++) {
+		uint32_t hh = (uint32_t)(i * 97 + 13);
+		float side = (i & 1) ? 1.0f : -1.0f;
+		float x = cx + side * pw * (0.55f + 0.5f * hashf(hh)), y = gy + ph * (0.6f + 0.8f * hashf(hh + 1));
+		float H = (0.01f + 0.014f * hashf(hh + 2)) * sc;
+		float ang = 0.15f * side * hashf(hh + 3) + 0.8f * lean_at(s, x, i * 0.7f);
+		float mx = x + sinf(ang * 0.5f) * H * 0.5f, my = y - cosf(ang * 0.5f) * H * 0.5f;
+		float ex = x + sinf(ang) * H, ey = y - cosf(ang) * H;
+		oline(s, c, x, y, mx, my, rimv * 0.75f, US_MAT_LEAF, occ);
+		oline(s, c, mx, my, ex, ey, rimv * 0.9f, US_MAT_LEAF, occ);
+		if (hashf(hh + 4) < 0.3f) /* a rush head */
+			odot(s, c, ex, ey, crisp ? 0.0f : 0.0012f, rimv, US_MAT_ACCENT, occ);
+	}
+}
+
 static void plants(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, int near)
 {
 	float A = ctx->aspect, S = c->s;
@@ -2311,17 +2766,19 @@ static void plants(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, i
 	us_world *w = ctx->w;
 	float spring = us_world_season_w(w, 0), winter = us_world_season_w(w, 3);
 	float wet = us_smooth(0.25f, 0.6f, w->moisture);
-	float bv = 0.26f + 0.2f * (L->Ia + 0.5f * L->Ik);
+	float lt = 0.55f + 0.45f * us_sat(L->Ia + 0.6f * L->Ik);
+	float bv = (0.26f + 0.2f * (L->Ia + 0.5f * L->Ik)) * (0.8f + 0.35f * s->lvl);
 	const short *occ = near ? NULL : s->occ[3];
 	float dens = ctx->p->density;
-	/* succulent rosettes: stiff pointed leaves fanning up from the sand */
-	int ns = (int)(NSUC * (0.5f + 0.6f * dens) + 0.5f);
+	/* succulent rosettes: stiff pointed leaves fanning up from the sand, dark with lit edges; the older ones
+	 * send up a flower spike that sways in the gust */
+	int ns = (int)(NSUC * (0.4f + 0.6f * dens) + 0.5f);
 	for (int i = 0; i < NSUC && i < ns; i++) {
-		if ((i >= 3) != near)
+		if ((i >= 7) != near)
 			continue;
 		float u = s->su_u[i], x = u * A, y;
 		if (near)
-			y = gnd(s, 4, x, c) + 0.025f + 0.04f * s->su_f[i];
+			y = gnd(s, 4, x, c) + 0.025f + 0.05f * s->su_f[i];
 		else {
 			float tp, bt;
 			valley(s, u, A, c, &tp, &bt);
@@ -2332,32 +2789,62 @@ static void plants(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, i
 		if (y > 0.995f)
 			continue;
 		float sz = s->su_sz[i] * (near ? 0.03f : 0.016f) * (crisp ? 1.25f : 1.0f);
-		for (int k = 0; k < 9; k++) {
-			float a = -US_PI * 0.5f + (k - 4) * 0.32f;
-			float ln = sz * (1.0f - 0.08f * fabsf((float)(k - 4))) * (0.75f + 0.25f * hashf((uint32_t)(i * 37 + k)));
-			float bx = x + (k - 4) * sz * 0.05f;
-			float mx = bx + cosf(a) * ln * 0.55f, my = y + sinf(a) * ln * 0.55f;
-			float ex = bx + cosf(a * 1.0f - 0.15f * (k - 4) * 0.2f) * ln, ey = y + sinf(a) * ln * 0.95f + ln * 0.08f * fabsf((float)(k - 4)) / 4.0f;
-			float lv = bv * (0.95f - 0.25f * fabsf((float)(k - 4)) / 4.0f) * (crisp ? 1.6f : 1.0f);
-			oline(s, c, bx, y, mx, my, lv, US_MAT_LEAF, occ);
-			oline(s, c, mx, my, ex, ey, lv * 0.85f, US_MAT_LEAF, occ);
-			if (!crisp && k != 4)
-				oline(s, c, bx + (k < 4 ? 0.0006f : -0.0006f), y, mx, my + 0.0006f, lv * 0.5f, US_MAT_LEAF, occ);
+		/* the flower spike (behind the leaves) */
+		if (hashf((uint32_t)i * 313u + 7u) < 0.55f * (1.0f - winter)) {
+			float sh_ = sz * (2.2f + 1.2f * hashf((uint32_t)i * 17u));
+			float ln_ = lean_at(s, x, i * 1.3f) * 0.55f;
+			float px_ = x, py_ = y;
+			float ex = x, ey = y;
+			for (int q = 1; q <= 4; q++) {
+				float f = q / 4.0f;
+				ex = x + sinf(ln_ * f) * sh_ * f;
+				ey = y - cosf(ln_ * f) * sh_ * f;
+				oline(s, c, px_, py_, ex, ey, bv * (crisp ? 1.4f : 0.9f), US_MAT_STEM, occ);
+				px_ = ex;
+				py_ = ey;
+			}
+			float fv = us_sat((0.5f + 0.35f * s->fl + 0.15f * spring) * lt * (crisp ? 1.5f : 1.1f));
+			for (int k = 0; k < 7; k++) { /* a cone of tubular florets */
+				float f = k / 6.0f;
+				float fx = ex + sinf(ln_) * sz * 0.5f * f + (k & 1 ? 1.0f : -1.0f) * sz * 0.12f * (1.0f - f);
+				float fy = ey + sz * 0.6f * f;
+				odot(s, c, fx, fy, crisp ? 0.0f : 0.0012f + 0.0006f * near, fv * (1.0f - 0.3f * f), k < 3 ? US_MAT_LIGHT : US_MAT_BLOOM, occ);
+			}
+		}
+		int nl = crisp ? 9 : 11;
+		for (int k = 0; k < nl; k++) {
+			float kc = k - (nl - 1) * 0.5f, kn = kc / ((nl - 1) * 0.5f);
+			float a = -US_PI * 0.5f + kn * 1.3f;
+			float ln = sz * (1.0f - 0.25f * fabsf(kn)) * (0.75f + 0.25f * hashf((uint32_t)(i * 37 + k)));
+			float bx = x + kn * sz * 0.2f;
+			float ex = bx + cosf(a) * ln, ey = y + sinf(a) * ln * 0.95f + ln * 0.1f * fabsf(kn);
+			float lv = bv * (0.95f - 0.25f * fabsf(kn)) * (crisp ? 1.6f : 1.0f);
+			if (!crisp) {
+				float wb = sz * 0.07f;
+				float tri[6] = {bx - wb, y + 0.001f, bx + wb, y + 0.001f, ex, ey};
+				ofill_poly(c, tri, 3, 0.012f, US_MAT_LEAF, occ);
+				oline(s, c, bx - wb * (kn > 0 ? -1.0f : 1.0f), y, ex, ey, lv, US_MAT_LEAF, occ);
+				oline(s, c, bx + wb * (kn > 0 ? -1.0f : 1.0f), y, ex, ey, lv * 0.4f, US_MAT_LEAF, occ);
+			} else {
+				float mx = bx + cosf(a) * ln * 0.55f, my = y + sinf(a) * ln * 0.55f;
+				oline(s, c, bx, y, mx, my, lv, US_MAT_LEAF, occ);
+				oline(s, c, mx, my, ex, ey, lv * 0.85f, US_MAT_LEAF, occ);
+			}
 		}
 	}
 	/* desert lilies: white trumpets on short stalks, opening at night and after rain; they lean with the wind */
-	float open = us_sat((0.35f + 0.5f * spring + 0.6f * wet) * (1.0f - winter)) * (0.6f + 0.4f * L->night);
+	float open = us_sat((0.45f + 0.5f * spring + 0.6f * wet) * (1.0f - winter)) * (0.6f + 0.4f * L->night);
 	if (open < 0.05f)
 		return;
 	int nl = (int)(NLILY * (0.4f + 0.7f * dens) + 0.5f);
 	for (int i = 0; i < NLILY && i < nl; i++) {
-		if ((i >= 3) != near)
+		if ((i >= 5) != near)
 			continue;
 		if (hashf((uint32_t)i * 71u + 5u) > open + 0.25f)
 			continue;
 		float u = s->li_u[i], x = u * A, y;
 		if (near)
-			y = gnd(s, 4, x, c) + 0.035f + 0.04f * s->li_f[i];
+			y = gnd(s, 4, x, c) + 0.035f + 0.05f * s->li_f[i];
 		else {
 			float tp, bt;
 			valley(s, u, A, c, &tp, &bt);
@@ -2368,13 +2855,13 @@ static void plants(st_t *s, const us_ctx *ctx, us_canvas *c, const light_t *L, i
 		if (y > 0.995f)
 			continue;
 		float h = (near ? 0.04f : 0.022f) * (crisp ? 1.2f : 1.0f);
-		float lean = 0.15f + 0.4f * s->wind * (0.6f + 0.4f * us_noise2(s->li_ph[i], (float)ctx->t * (0.3f + 0.5f * s->wind)));
+		float lean = 0.05f + 0.9f * lean_at(s, x, s->li_ph[i]);
 		float tx = x + lean * h * 0.5f, ty = y - h;
 		/* strap leaves at the foot */
 		for (int k = -1; k <= 1; k += 2)
 			oline(s, c, x, y, x + k * h * 0.35f + lean * h * 0.2f, y - h * 0.3f, bv * 0.9f * (crisp ? 1.5f : 1.0f), US_MAT_LEAF, occ);
 		oline(s, c, x, y, tx, ty, bv * (crisp ? 1.4f : 1.0f), US_MAT_STEM, occ);
-		float fv = us_sat((0.45f + 0.35f * open + 0.25f * s->swl) * (crisp ? 1.1f : 1.0f));
+		float fv = us_sat((0.45f + 0.35f * open + 0.25f * s->swl + 0.2f * s->fl) * (crisp ? 1.1f : 1.0f));
 		float r0 = h * 0.28f * (0.5f + 0.5f * open);
 		if (crisp) {
 			oput(s, c, (int)(tx * S), (int)(ty * S), fv, US_MAT_BLOOM, occ);
@@ -2399,35 +2886,44 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	us_rng *r = &s->rng;
 	float A = ctx->aspect, dt = ctx->dt, rdt = ctx->real_dt, S = c->s;
 	float dens = ctx->p->density;
-	float kick = us_sat(a->kick), snare = us_sat(a->snare), hat = us_sat(a->hat);
+	float kick = us_sat(a->kick), snare = us_sat(a->snare);
 	int W = c->w < MAXCOL ? c->w : MAXCOL;
+	/* the flow signals (springs with momentum, from the engine): gust = kick + low end, ripple = snare + mids,
+	 * shimmer = hats + air, flow = the whole current; drift is the music clock that carries every wave */
+	s->gu = us_sat((a->gust - 0.06f) * 1.08f);
+	s->ri = us_sat((a->ripple - 0.06f) * 1.08f);
+	s->sh = us_sat((a->shimmer - 0.06f) * 1.2f);
+	s->fl = us_sat((a->flow - 0.06f) * 1.08f);
+	s->gdir = a->gust_dir;
+	s->dr = (float)fmod(a->drift, 10000.0);
+	s->t = (float)ctx->t;
+	float hat = s->sh;
 
 	/* ---- envelopes ---- */
 	s->lvl = us_approach(s->lvl, us_sat(a->level), a->level > s->lvl ? 0.15f : 0.6f, rdt);
 	s->swl = us_approach(s->swl, a->swell, 2.0f, rdt);
 	s->wid = us_approach(s->wid, a->width, 1.5f, rdt);
 	s->cen = us_approach(s->cen, a->active > 0.2f ? a->centroid : 0.4f, 1.5f, rdt);
-	s->kickp = us_approach(s->kickp, kick, kick > s->kickp ? 0.02f : 0.19f, rdt);
+	s->kickp = s->gu; /* the gust's light (already a smooth spring) */
 	for (int i = 0; i < US_NBANDS; i++) {
 		float bv = a->bands[i];
-		s->bandv[i] = us_approach(s->bandv[i], bv, bv > s->bandv[i] ? 0.05f : 0.4f, rdt);
+		s->bandv[i] = us_approach(s->bandv[i], bv, bv > s->bandv[i] ? 0.15f : 0.5f, rdt);
 	}
 	float breath = 0.5f + 0.5f * sinf((float)ctx->t * (US_TAU / 11.0f));
-	float wind_t = us_sat(0.22f + 0.3f * w->wind + 0.55f * s->lvl + 0.2f * a->high + 0.1f * breath * (1.0f - s->lvl));
+	float wind_t = us_sat(0.2f + 0.3f * w->wind + 0.4f * s->lvl + 0.3f * s->fl + 0.2f * s->gu + 0.1f * breath * (1.0f - s->lvl));
 	s->wind = us_approach(s->wind, wind_t, 0.8f, rdt);
 	s->T += dt * (0.3f + 0.6f * s->wind);
+	s->rip_ph += dt * (0.1f + 1.6f * s->wind * s->wind + 3.0f * s->fl * s->fl + 4.2f * s->gu + 3.6f * s->ri); /* ripples crawl downwind, faster in a blow */
 	if (a->hat_hit)
 		s->hat_seed = s->hat_seed * 1664525u + 1013904223u;
-	if (a->snare_hit)
-		s->gust_seed = s->gust_seed * 22695477u + 1u;
-	s->snare_e = snare;
 	/* the desert dries the air */
 	us_world_add(w, &w->moisture, -0.0015f * (0.4f + w->daylight), dt);
 
-	/* the light: loudness lifts it, the kick pulses it, it breathes in the quiet */
+	/* the light: loudness lifts it, the flow carries it (the gust's light rolls across
+	 * the sand in fill) */
 	/* (pixel styles posterise the sand into a few shades: give loudness a wider swing there) */
-	float gain = (ctx->crisp ? 0.45f + 1.0f * s->lvl : 0.62f + 0.62f * s->lvl) + 0.06f * breath * (1.0f - s->lvl);
-	gain *= 1.0f + (0.1f + 0.28f * s->lvl) * s->kickp; /* the kick's light pulse, stronger when it is loud */
+	float gain = ctx->crisp ? 0.45f + 1.0f * s->lvl : 0.62f + 0.62f * s->lvl;
+	gain *= 1.0f + 0.14f * s->fl;
 	light_t L;
 	light(w, gain, &L);
 
@@ -2446,8 +2942,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 	}
 
-	/* ---- life: the creatures step (hats light their eyes; kicks set the jerboas hopping) ---- */
-	s->hat_e = a->hat_hit ? fmaxf(s->hat_e, 0.6f + 0.4f * hat) : us_approach(s->hat_e, 0.0f, 0.12f, rdt);
+	/* ---- life: the creatures step (the shimmer lights their eyes; kicks set the jerboas hopping) ---- */
+	s->hat_e = us_approach(s->hat_e, us_sat(hat * 1.1f), 0.12f, rdt);
 	fox_update(s, ctx, snare, a->snare_hit, s->lvl);
 	jerb_update(s, ctx, c, a->kick_hit, kick, a->snare_hit, snare, s->lvl);
 
@@ -2460,15 +2956,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	s->av_cool -= rdt;
 	s->av_wait -= dt;
 	if (a->kick_hit && s->av_cool <= 0)
-		start_avalanche(s, kick, A);
+		start_avalanche(s, 0.6f + 0.6f * kick, A);
 	else if (s->av_wait <= 0) {
 		start_avalanche(s, 0.4f, A);
 		s->av_wait = us_randr(r, 7.0f, 16.0f);
 	}
-	/* ---- snare: a gust lifts a sheet of sand off the crests; a strong one spins up a dust devil ---- */
-	s->dd_cool -= rdt;
-	if (a->snare_hit) {
-		int n = (int)(110 + 90 * snare);
+	/* ---- a kick or a snare shakes a drift of sand loose off the crests; it fades in and streams away ---- */
+	if (a->kick_hit || a->snare_hit) {
+		int n = (int)((a->kick_hit ? 70 : 0) + (a->snare_hit ? 55 : 0));
 		for (int k = 0; k < n; k++) {
 			int li = 2 + (int)(us_rand(r) * 2.999f);
 			const layer_t *l = &s->lay[li];
@@ -2476,31 +2971,34 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float x, y;
 			crest_point(s, l, li, h, &x, &y, A);
 			float ds = 0.4f + 0.2f * li;
-			emit(s, li, x, y, us_randr(r, 0.18f, 0.42f) * ds * (0.8f + 0.4f * s->wid), -us_randr(r, 0.02f, 0.09f + 0.06f * s->cen) * ds,
-			     us_randr(r, 0.45f, 1.0f), us_randr(r, 1.2f, 1.8f));
-		}
-		if (s->dd_cool <= 0 && (snare > 0.6f || us_rand(r) < 0.25f)) {
-			for (int i = 0; i < MAX_DD; i++)
-				if (!s->dd[i].on) {
-					devil_t *d = &s->dd[i];
-					d->on = 1;
-					d->lay = us_rand(r) < 0.6f ? 3 : 2;
-					d->u = us_randr(r, 0.3f, 0.75f);
-					d->age = 0;
-					d->life = us_randr(r, 3.5f, 6.0f);
-					d->h = d->lay == 3 ? us_randr(r, 0.12f, 0.18f) : us_randr(r, 0.06f, 0.09f);
-					d->r = d->h * 0.22f;
-					d->ph = us_rand(r) * US_TAU;
-					d->amp = 0.7f + 0.3f * snare;
-					s->dd_cool = 5.0f;
-					break;
-				}
+			emit(s, li, x, y, us_randr(r, 0.08f, 0.22f) * ds * (0.8f + 0.4f * s->wid), -us_randr(r, 0.01f, 0.05f + 0.04f * s->cen) * ds,
+			     us_randr(r, 1.3f, 2.4f), us_randr(r, 0.6f, 1.1f));
 		}
 	}
-	/* hats: a fresh scatter of sand grains glitters on the lit faces */
-	if (a->hat_hit) {
+	/* ---- snare: now and then it spins up a dust devil (the sand itself streams with the gust, in sand()) ---- */
+	s->dd_cool -= rdt;
+	if (a->snare_hit && s->dd_cool <= 0 && (snare > 0.6f || us_rand(r) < 0.25f)) {
+		for (int i = 0; i < MAX_DD; i++)
+			if (!s->dd[i].on) {
+				devil_t *d = &s->dd[i];
+				d->on = 1;
+				d->lay = us_rand(r) < 0.6f ? 3 : 2;
+				d->u = us_randr(r, 0.3f, 0.75f);
+				d->age = 0;
+				d->life = us_randr(r, 3.5f, 6.0f);
+				d->h = d->lay == 3 ? us_randr(r, 0.12f, 0.18f) : us_randr(r, 0.06f, 0.09f);
+				d->r = d->h * 0.22f;
+				d->ph = us_rand(r) * US_TAU;
+				d->amp = 0.7f + 0.3f * snare;
+				s->dd_cool = 5.0f;
+				break;
+			}
+	}
+	/* the shimmer: sand grains glitter on the lit faces, more of them the brighter the highs */
+	s->gl_acc += rdt * (3.0f + 140.0f * hat);
+	{
 		int wlit = L.Tw >= L.Ts;
-		for (int k = 0; k < 24; k++) {
+		for (; s->gl_acc >= 1.0f; s->gl_acc -= 1.0f) {
 			int li = 2 + (int)(us_rand(r) * 2.999f);
 			const layer_t *l = &s->lay[li];
 			const hump_t *h = &l->h[(int)(us_rand(r) * l->n) % l->n];
@@ -2533,23 +3031,30 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		s->over = ctx->crisp;
 		if (li == 1)
 			palms(s, ctx, c, &L);
-		if (li == 2)
-			caravan(s, ctx, c, &L);
+		if (li == 2) {
+			crest_grass(s, ctx, c, &L, 2, dens);
+			oasis(s, ctx, c, &L);
+			herd(s, ctx, c, &L);
+		}
 		if (li == 3) {
-			s->sway = us_approach(s->sway, 0.02f * s->wind + 0.04f * snare, 0.5f, rdt);
+			s->sway = us_approach(s->sway, 0.02f * s->wind + 0.04f * gust_at(s, s->ac_u * A), 0.3f, rdt);
+			crest_grass(s, ctx, c, &L, 3, dens);
+			desert_bloom(s, ctx, c, &L, 3, dens);
 			acacia(s, ctx, c, &L, s->sway);
 			owl(s, ctx, c, &L, snare, a->snare_hit, 1);
 			plants(s, ctx, c, &L, 0);
 			jerb_draw(s, ctx, c, &L);
 		}
 		if (li == 4) {
+			crest_grass(s, ctx, c, &L, 4, dens);
+			desert_bloom(s, ctx, c, &L, 4, dens);
 			plants(s, ctx, c, &L, 1);
 			beetle(s, ctx, c, &L, s->lvl);
 			fox_draw(s, ctx, c, &L);
 		}
 		s->over = 0;
 	}
-	s->drift += dt * (0.08f + 0.35f * s->wind);
+	s->drift += dt * (0.05f + 0.25f * s->wind + 0.3f * s->fl);
 	veils(s, ctx, c, &L);
 	avalanches(s, ctx, c, &L, A);
 	devils(s, ctx, c, &L, A);
@@ -2557,10 +3062,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* glitter */
 	for (int i = 0; i < MAX_GL; i++) {
 		glint_t *g = &s->gl[i];
-		if (g->age > 0.3f)
+		if (g->age > 0.6f)
 			continue;
 		g->age += rdt;
-		float v = (1.0f - g->age / 0.3f) * (0.6f + 0.4f * hat) * (0.6f + 0.5f * (L.Ia + L.Ik));
+		float v = sinf(US_PI * us_sat(g->age / 0.6f)) * (0.55f + 0.45f * hat) * (0.6f + 0.5f * (L.Ia + L.Ik));
 		float x = g->x * A, y = g->y;
 		int px = (int)(x * S), py = (int)(y * S);
 		oput(s, c, px, py, v, US_MAT_LIGHT, s->occ[g->lay]);
