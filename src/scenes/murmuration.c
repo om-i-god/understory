@@ -455,7 +455,7 @@ static void build_tree(st_t *st, tree_t *t, float x, float h)
 		float up = 1.0f - a * a;
 		t->lx[i] = a * h * 0.4f + us_randr(r, -0.03f, 0.03f) * h;
 		t->ly[i] = h * (0.4f + 0.52f * up * us_randr(r, 0.55f, 1.05f));
-		t->lr[i] = h * us_randr(r, 0.08f, 0.14f) * (0.75f + 0.35f * up);
+		t->lr[i] = h * us_randr(r, 0.12f, 0.19f) * (0.75f + 0.35f * up);
 	}
 	/* sort low to high so the upper masses (drawn last) carry the lit rims */
 	for (int i = 1; i < NLOBE; i++)
@@ -548,7 +548,15 @@ static void init_extras(st_t *st)
 		float belt = us_smooth(-0.35f, 0.25f, us_noise2(xf * 4.0f, 3.3f));              /* woods vs. open reed shore */
 		float copse = us_smooth(0.15f, 0.6f, us_noise2(xf * 9.0f, 8.1f));               /* taller stands of trees */
 		float crown = 0.5f + 0.5f * us_noise2(xf * 70.0f, 7.7f);                        /* the bumps of single crowns */
-		float h = (0.01f + 0.022f * belt + 0.03f * copse) * (0.72f + 0.5f * crown) + 0.004f * us_noise2(xf * 160.0f, 1.9f);
+		float h = (0.022f + 0.034f * belt + 0.045f * copse) * (0.85f + 0.25f * crown);
+		/* the rounded tops of single crowns: an uneven canopy edge, each crown its own width and height */
+		{
+			int cw = 6 + (int)(((unsigned)(i / 8) * 2654435761u >> 16) % 5u); /* crown width in samples */
+			int ci = i / cw;
+			float f = ((i % cw) + 0.5f) / cw * 2.0f - 1.0f;
+			float hb = (float)(((unsigned)ci * 2246822519u >> 12) & 1023u) / 1023.0f;
+			h += (0.005f + 0.012f * hb) * sqrtf(us_sat(1.0f - f * f)) * (0.5f + 0.5f * belt);
+		}
 		float sun = (xf - 0.66f) / 0.08f;
 		h *= 1.0f - 0.55f * expf(-sun * sun);
 		st->hedge[i] = h > 0.002f ? h : 0.002f;
@@ -1153,29 +1161,10 @@ static void fill_cols(us_canvas *c, const float *top, int n, float A, float ybot
 	}
 }
 
-/* the lit upper rim of a round leaf mass: little scallops (leaves) that flicker with the shimmer */
-static void crown_rim(const st_t *st, us_canvas *c, float cx, float cy, float r, float v, uint8_t m, int seed)
-{
-	enum { NSC = 11 };
-	float pl[2 * NSC];
-	float fk = 0.12f * st->fshm;
-	for (int k = 0; k < NSC; k++) {
-		float an = US_PI * (1.08f + 0.84f * k / (NSC - 1));
-		float rk = r * (1.0f + ((k & 1) ? 0.08f + fk * sinf(st->t * 8.0f + k + seed * 1.7f) : -0.03f));
-		pl[2 * k] = cx + cosf(an) * rk;
-		pl[2 * k + 1] = cy + sinf(an) * rk;
-	}
-	if (c->crisp)
-		us_polyline(c, pl, NSC, 0.002f, v, m);
-	else
-		for (int k = 0; k + 1 < NSC; k++)
-			wline(c, pl[2 * k], pl[2 * k + 1], pl[2 * k + 2], pl[2 * k + 3], v, m);
-}
-
 /* the far woods: a dark mass along the horizon, a lit crown line on top that stirs in the gust front */
 static void woods(st_t *st, us_canvas *c, float A, float sun_x, float rimv)
 {
-	enum { NW = 193 };
+	enum { NW = 385 };
 	float top[NW];
 	int crisp = c->crisp;
 	for (int i = 0; i < NW; i++) {
@@ -1185,7 +1174,7 @@ static void woods(st_t *st, us_canvas *c, float A, float sun_x, float rimv)
 		h *= 1.0f + 0.5f * gust_at(st, x) * us_smooth(0.006f, 0.03f, h) + 0.15f * flut_at(st, x, i * 0.3f);
 		top[i] = HORIZON - h;
 	}
-	fill_cols(c, top, NW, A, HORIZON + 0.0015f, crisp ? 0.17f : 0.012f, crisp ? US_MAT_STEM : US_MAT_LEAF);
+	fill_cols(c, top, NW, A, HORIZON + 0.0015f, crisp ? 0.17f : 0.045f, crisp ? US_MAT_STEM : US_MAT_LEAF);
 	/* the crown line, warm where the low sun is behind it */
 	for (int i = 1; i < NW; i++) {
 		float x0 = (float)(i - 1) / (NW - 1) * A, x1 = (float)i / (NW - 1) * A;
@@ -1201,6 +1190,42 @@ static void woods(st_t *st, us_canvas *c, float A, float sun_x, float rimv)
 }
 
 /* a leafy alder on the near bank: a trunk, then its dome of leaf masses (dark, rimmed) leaning with the gust */
+/* the lit rim of a crown's silhouette: each lobe's upper scallops, but only where no other lobe covers them (the
+ * covered ones are a faint leaf-cluster line inside the mass) */
+static void crown_outline(const st_t *st, us_canvas *c, const float *cx, const float *cy, const float *cr, int n, float v,
+			  uint8_t m)
+{
+	enum { NSC = 13 };
+	float fk = 0.12f * st->fshm;
+	for (int b = 0; b < n; b++) {
+		float px = 0, py = 0;
+		int pin = 0;
+		for (int k = 0; k < NSC; k++) {
+			float an = US_PI * (1.0f + 1.0f * k / (NSC - 1));
+			float rk = cr[b] * (1.0f + ((k & 1) ? 0.08f + fk * sinf(st->t * 8.0f + k + b * 1.7f) : -0.03f));
+			float x = cx[b] + cosf(an) * rk, y = cy[b] + sinf(an) * rk;
+			int in = 0;
+			for (int o = 0; o < n && !in; o++) {
+				if (o == b)
+					continue;
+				float dx = x - cx[o], dy = y - cy[o];
+				in = dx * dx + dy * dy < cr[o] * cr[o] * 0.94f;
+			}
+			if (k) {
+				float vv = (in || pin) ? v * 0.16f : v;
+				if (c->crisp) {
+					if (!(in || pin))
+						pline(c, px, py, x, y, v, m);
+				} else if (vv > 0.02f)
+					wline(c, px, py, x, y, vv, m);
+			}
+			px = x, py = y, pin = in;
+		}
+	}
+}
+
+/* a leafy alder on the near bank: a tapered trunk with limbs reaching into a solid dome of leaf masses (dark,
+ * with a scalloped lit rim), leaning with the gust */
 static void alder(st_t *st, us_canvas *c, const tree_t *tr, float A, float winter, float autumn, float glow, int seed)
 {
 	int crisp = c->crisp;
@@ -1208,16 +1233,31 @@ static void alder(st_t *st, us_canvas *c, const tree_t *tr, float A, float winte
 	float lean = 2.0f * gust_at(st, x) + 0.8f * flut_at(st, x, seed * 1.3f);
 	float full = 1.0f - 0.55f * winter; /* winter thins the crown */
 	uint8_t m = winter > 0.6f ? US_MAT_STEM : (autumn > 0.55f ? US_MAT_BLOOM : US_MAT_LEAF);
-	float fillv = crisp ? 0.17f : 0.014f;
-	float rimv = crisp ? 0.42f : (0.3f + 0.12f * glow) * (1.0f + 0.25f * st->fshm);
-	/* trunk and the main forks */
-	float tx = x + lean * 0.06f * H, ty = y - 0.55f * H;
-	if (crisp) {
-		us_line(c, x, y, tx, ty, 0.006f, 0.24f, US_MAT_STEM);
-	} else {
-		us_line(c, x, y, tx, ty, 0.007f * H / 0.3f, 0.22f, US_MAT_STEM);
-		for (int s2 = -1; s2 <= 1; s2 += 2)
-			us_line(c, tx, ty, tx + s2 * 0.08f * H + lean * 0.12f * H, ty - 0.25f * H, 0.0025f * H / 0.3f, 0.2f, US_MAT_STEM);
+	float fillv = crisp ? 0.17f : 0.05f;
+	float rimv = crisp ? 0.42f : (0.36f + 0.14f * glow) * (1.0f + 0.25f * st->fshm);
+	float sun = seed == 0 ? 1.0f : -1.0f; /* the side facing the low sun catches a lit edge */
+	float ws = H / 0.3f;
+	/* trunk: tapering as it rises, bending with the lean; then three limbs fanning up into the crown */
+	float tp[2 * 5];
+	for (int q = 0; q < 5; q++) {
+		float f = q / 4.0f;
+		tp[2 * q] = x + lean * 0.06f * H * f * f + 0.012f * H * sinf(f * 2.5f + seed);
+		tp[2 * q + 1] = y - 0.55f * H * f;
+	}
+	for (int q = 0; q < 4; q++) {
+		float f = (q + 0.5f) / 4.0f, w = (crisp ? 0.009f : 0.011f) * ws * (1.0f - 0.55f * f);
+		us_line(c, tp[2 * q], tp[2 * q + 1], tp[2 * q + 2], tp[2 * q + 3], w, crisp ? 0.2f : 0.075f, US_MAT_STEM);
+		if (!crisp)
+			wline(c, tp[2 * q] + sun * w * 0.45f, tp[2 * q + 1], tp[2 * q + 2] + sun * w * 0.4f, tp[2 * q + 3],
+			      0.26f * (0.7f + 0.3f * glow), US_MAT_STEM);
+	}
+	float tx = tp[8], ty = tp[9];
+	for (int l = -1; l <= 1; l++) {
+		float mx = tx + l * 0.09f * H + lean * 0.08f * H, my = ty - 0.14f * H;
+		float ex = tx + l * 0.2f * H + lean * 0.14f * H, ey = ty - (0.3f - 0.06f * (l != 0)) * H;
+		float w = (crisp ? 0.005f : 0.005f) * ws;
+		us_line(c, tx, ty, mx, my, w, crisp ? 0.2f : 0.075f, US_MAT_STEM);
+		us_line(c, mx, my, ex, ey, w * 0.6f, crisp ? 0.2f : 0.075f, US_MAT_STEM);
 	}
 	float cx[NLOBE], cy[NLOBE], cr[NLOBE];
 	for (int i = 0; i < tr->nl; i++) {
@@ -1227,8 +1267,7 @@ static void alder(st_t *st, us_canvas *c, const tree_t *tr, float A, float winte
 		cr[i] = tr->lr[i] * full;
 		fill_disc(c, cx[i], cy[i], cr[i], fillv, m);
 	}
-	for (int i = 0; i < tr->nl; i++)
-		crown_rim(st, c, cx[i], cy[i], cr[i], rimv, winter > 0.5f ? US_MAT_ACCENT : m, seed * 31 + i);
+	crown_outline(st, c, cx, cy, cr, tr->nl, rimv, winter > 0.5f ? US_MAT_ACCENT : m);
 }
 
 /* scrub at the water's edge on both near banks: low leaf masses, dark with a lit top */
@@ -1248,9 +1287,8 @@ static void edge_scrub(st_t *st, us_canvas *c, float A, float dens, float winter
 			ly[b] = y - R * (0.55f + 0.5f * (1.0f - 4.0f * f * f));
 		}
 		for (int b = 0; b < 4; b++)
-			fill_disc(c, lx[b], ly[b], lr[b], crisp ? 0.17f : 0.014f, m);
-		for (int b = 0; b < 4; b++)
-			crown_rim(st, c, lx[b], ly[b], lr[b], crisp ? 0.4f : 0.3f, m, k * 4 + b + 500);
+			fill_disc(c, lx[b], ly[b], lr[b], crisp ? 0.17f : 0.05f, m);
+		crown_outline(st, c, lx, ly, lr, 4, crisp ? 0.4f : 0.34f, m);
 	}
 }
 
@@ -1692,7 +1730,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* ---- the far woods along the horizon: a dark mass (it hides the afterglow and the sun's foot), its crowns
 	 * stirring in the gust front, their rims warmed by the low sun and the low-mids ---- */
 	{
-		float rimw = (0.2f + 0.22f * st->lm_s + 0.12f * st->light_s) * glow;
+		float rimw = (0.3f + 0.25f * st->lm_s + 0.15f * st->light_s) * glow;
 		woods(st, c, A, sun_x, rimw);
 	}
 
