@@ -34,7 +34,7 @@ settle. Nothing ever freezes: in silence the world keeps breathing.
 
 Every place is inhabited, and its creatures answer the music too: a heron strikes on the snare in the marsh, pond and
 river; a fox pounces into the snow; caribou lift their heads under the aurora; jerboas hop on the kick in the dunes;
-frogs call in turn by the firefly pond; an octopus jets off the reef; a kingfisher dives; horses shy from the lightning.
+frogs call in turn by the firefly pond; an octopus jets off the reef; a kingfisher dives; red deer shy from the lightning.
 Many follow the living world, with butterflies in summer, bats and owls at night, and bare stalks in winter.
 
 Every scene also keeps its finer mappings (bass, melody, individual frequency bands, stereo width,
