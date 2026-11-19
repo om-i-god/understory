@@ -6,8 +6,8 @@
  *   - point vortices (eddies) shed behind the stones — steadily in silence, in bursts on onsets,
  *   - a little curl noise so nothing is ever laminar.
  * The canvas trails turn each particle's motion into a short streak, so the picture is the flow.
- * Beyond the banks lies a wild floodplain: wet meadows and rough grass full of tussocks and wildflowers,
- * divided by gappy lines of scrub and hedgerow trees, red deer grazing, and slow cloud shadows drifting over
+ * Beyond the banks lies a wild floodplain of soft-edged patches (wet meadow, rough grass, sedge, marshy hollows)
+ * full of tussocks and wildflowers, scrub clumps, copses of alder and willow, a reedy oxbow, red deer grazing, and slow cloud shadows drifting over
  * it all; it turns gold in autumn and white in winter. The banks are lush: mossy cushions along the lip,
  * fern rosettes, rush tussocks and reed beds leaning out over the water, riverside trees (crowns of domed leaf
  * clumps, lit from the upper left, casting their shadows on the stream) and weeping willows whose curtains
@@ -191,6 +191,14 @@ typedef struct {
 #define LGW 40
 #define LGH 24
 	float lshade[LGW * LGH], lgust[LGW * LGH];
+	/* the wild floodplain: a coarse noise map of its patches (wet meadow / rough grass / sedge and the darker
+	 * marshy hollows), in screen space, built once per aspect */
+#define PGW 128
+#define PGH 72
+	float pg_m[PGW * PGH], pg_h[PGW * PGH], pg_A;
+	/* an oxbow: an old loop of the river cut off on the floodplain, a crescent of still water (ellipse ring) */
+	float ox_x, ox_y, ox_ax, ox_ay, ox_a0, ox_a1, ox_w;
+	int ox_on;
 	/* crisp land fill cache (fields are static; refreshed a few columns per frame) */
 	uint8_t *lc_ink, *lc_mat;
 	uint8_t *wf; /* the water body as drawn last frame, so it can dim faster than the trails */
@@ -1260,17 +1268,6 @@ static float lgrid(const st_t *st, const float *g, float x, float y)
 
 static float shade_at(const st_t *st, float x, float y) { return lgrid(st, st->lshade, x, y); }
 
-/* a hedge bush from above: two or three domed clumps, lit on the upper left, with a short shadow */
-static void bush(us_canvas *c, st_t *st, float x, float y, float r, float v, uint8_t mat, float hj)
-{
-	if (y < -r * 2 || y > 1.0f + r * 2)
-		return;
-	float th = hj * 40.0f, h2 = hj * 7.3f - floorf(hj * 7.3f);
-	lobe_t lb[3] = {{0, 0, 0.62f, 0.45f},
-			{cosf(th) * 0.45f, sinf(th) * 0.4f, 0.45f + 0.1f * h2, 0.2f},
-			{-cosf(th) * 0.4f, -sinf(th) * 0.45f, 0.42f, 0.3f * h2}};
-	canopy(c, st, lb, h2 < 0.3f ? 2 : 3, x, y, r * 1.5f, 0, 0, v, 1.0f, mat, r * 0.55f, r * 0.45f, c->crisp ? 0.8f : 0.55f);
-}
 
 /* the gust lean at x: a front that rolls down the reach with the music clock, so the plants bow in a
  * travelling wave rather than all at once (as in the meadow) */
@@ -1309,6 +1306,9 @@ static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t 
 }
 
 static void fill_poly(us_canvas *c, const float *xy, int n, float v, uint8_t mat);
+static void patch_at(const st_t *st, float x, float y, float *pm, float *ph);
+static float oxbow_at(const st_t *st, float x, float y);
+static float ox_rad(const st_t *st, float an);
 
 /* a clump of scrub from above (sallow, bramble, alder buckthorn): overlapping rounded masses, dark, each with
  * a scalloped lit rim on its upper left; it leans with the gust as the front rolls by */
@@ -1361,118 +1361,143 @@ static void draw_land(us_canvas *c, st_t *st, const us_ctx *ctx, float wind, flo
 	float lush = 1.0f - 0.5f * snow;
 	uint8_t tm = snow > 0.5f ? US_MAT_STEM : autumn > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
 
-	for (int sd = 0; sd < 2; sd++)
-		for (int k = 0; k < st->ncol[sd]; k++)
-			for (int b = 0; b < NBAND; b++) {
-				const field_t *f = &st->fd[sd][k][b];
-				const float(*e)[2] = st->bd[sd][k];
-				float D = 0.5f * ((e[b + 1][0] - e[b][0]) + (e[b + 1][1] - e[b][1]));
-				float W = st->hx[sd][k + 1] - st->hx[sd][k];
-				if (b == NBAND - 1)
-					D = fminf(D, 0.4f);
-				int meadow = f->kind == F_MEADOW;
-				/* tussocks all over the floodplain: a dark clump with a few lit blades fanning out of it, all
-				 * leaning with the gust front as it rolls by */
-				if (snow < 0.8f) {
-					int nt = (int)(W * D * (meadow ? 180.0f : 300.0f) * (0.35f + 0.8f * dens));
-					if (nt > 90)
-						nt = 90;
-					float tv = (crisp ? 0.4f : 0.2f) * (1.0f - 0.6f * snow);
-					for (int i = 0; i < nt; i++) {
-						float hp = hsh(i * 1.13f + f->ph, 5.1f), hq = hsh(i * 0.91f, f->ph + 8.3f), hz = hsh(i * 2.3f, f->ph + 1.9f);
-						float x, y;
-						fgeo(st, sd, k, b, 0.03f + 0.94f * hp, 0.04f + 0.92f * hq, &x, &y);
-						if (y < -0.01f || y > 1.01f)
-							continue;
-						float sh = shade_at(st, x, y);
-						float r = 0.0026f + 0.003f * hz;
-						float g = gust_at(st, x) * 2.2f + 0.25f * wind * lgrid(st, st->lgust, x, y);
-						float lx = st->wdx * g * r * 2.0f, ly = st->wdy * g * r * 2.0f;
-						if (crisp) {
-							if (hz > 0.55f)
-								us_put(c, (int)((x + lx * 0.5f) * c->s), (int)((y + ly * 0.5f) * c->s), tv * sh, tm);
-							continue;
-						}
-						fill_disc(c, x, y, r, 0.03f * sh, tm);
-						for (int q = 0; q < 4; q++) {
-							float an = hz * 9.0f + q * 1.57f;
-							float L = r * (1.3f + 0.3f * q);
-							hl(c, x, y, x + cosf(an) * L + lx, y + sinf(an) * L * 0.8f + ly, tv * sh * (0.7f + 0.3f * hp), tm);
-						}
-					}
-				}
-				/* clumps of scrub scattered over the floodplain, more of them in the rough grass */
-				{
-					int nsc = (int)((meadow ? 1.0f : 2.5f) * (0.4f + 1.2f * dens) * (W * D / 0.06f) + 0.5f);
-					if (nsc > 6)
-						nsc = 6;
-					uint8_t sm = snow > 0.5f ? US_MAT_STEM : autumn > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
-					for (int i = 0; i < nsc; i++) {
-						float hp = hsh(i * 2.71f + f->ph, 13.0f), hq = hsh(i * 1.61f, f->ph + 21.0f), hj = hsh(i * 0.53f, f->ph + 3.3f);
-						float x, y;
-						fgeo(st, sd, k, b, 0.12f + 0.76f * hp, 0.15f + 0.7f * hq, &x, &y);
-						if (y < -0.04f || y > 1.04f)
-							continue;
-						float sh = shade_at(st, x, y);
-						float R = (0.011f + 0.012f * hj) * (1.0f - 0.3f * snow);
-						scrub(c, st, x, y, R, hj, crisp ? 0.42f * sh : 0.035f * sh, (crisp ? 0.58f : 0.42f) * sh * lush, sm);
-					}
-				}
-				/* the wet meadows: buttercups, campion, ox-eye daisies, meadowsweet; the bass opens them */
-				if (meadow) {
-					int n = (int)(W * D * 700.0f * (0.45f + 0.8f * dens));
-					if (n > 260)
-						n = 260;
-					for (int i = 0; i < n; i++) {
-						float hp = hsh(i + f->ph, 1.7f), hq = hsh(i * 1.31f, f->ph + 4.1f), hk = hsh(i * 0.7f, f->ph);
-						float x, y;
-						fgeo(st, sd, k, b, 0.03f + 0.94f * hp, 0.04f + 0.92f * hq, &x, &y);
-						if (y < -0.01f || y > 1.01f)
-							continue;
-						float sh = shade_at(st, x, y);
-						int flower = hk < 0.55f * (1.0f - snow) * (0.4f + 0.6f * (spring + summer));
-						if (flower) {
-							uint8_t fm = hk < 0.2f ? US_MAT_LIGHT : hk < 0.38f ? US_MAT_BLOOM : US_MAT_ACCENT;
-							float rr = (0.0011f + 0.0013f * hq) * (0.8f + 0.5f * bloom);
-							float v = (0.36f + 0.26f * hp) * sh * (0.75f + 0.25f * bloom);
-							float g = gust_at(st, x) * 0.004f;
-							if (crisp)
-								us_put(c, (int)(x * c->s), (int)(y * c->s), 0.62f + 0.3f * hp, fm);
-							else
-								us_point(c, x + st->wdx * g, y + st->wdy * g, rr, v, fm);
-						}
-					}
-				}
+	/* the floodplain's growth, scattered by hash over the land and chosen by the patch it falls in: tussocks
+	 * everywhere (thickest in the sedge and rough grass), flowers in the wet meadow, scrub clumps, copses of
+	 * alder and willow, and reeds round the oxbow. All of it leans with the gust front as it rolls by. */
+	float tv = (crisp ? 0.4f : 0.27f) * (1.0f - 0.6f * snow);
+	if (snow < 0.8f) {
+		int nt = (int)((crisp ? 220.0f : 320.0f) + (crisp ? 440.0f : 620.0f) * dens);
+		for (int i = 0; i < nt; i++) {
+			float hx = hsh(i * 1.13f, st->seed_off + 5.1f), hy = hsh(i * 0.91f, 8.3f), hz = hsh(i * 2.3f, 1.9f);
+			float x = hx * st->A, y = hy, cc, hb;
+			bank_at(st, x, &cc, &hb);
+			if (fabsf(y - cc) < hb + 0.012f || oxbow_at(st, x, y) > -0.004f)
+				continue;
+			float pm, ph;
+			patch_at(st, x, y, &pm, &ph);
+			if (hz > 0.45f + 0.5f * us_sat(pm + 0.3f) + 0.3f * us_sat(-pm)) /* thinner in the open meadow */
+				continue;
+			float sh = shade_at(st, x, y);
+			float r = (0.0026f + 0.0032f * hz) * (1.0f + 0.5f * us_sat(pm));
+			float g = gust_at(st, x) * 2.2f + 0.25f * wind * lgrid(st, st->lgust, x, y);
+			float lx = st->wdx * g * r * 2.0f, ly = st->wdy * g * r * 2.0f;
+			uint8_t m = ph > 0.3f ? US_MAT_LEAF : tm;
+			if (crisp) {
+				us_put(c, (int)((x + lx * 0.5f) * c->s), (int)((y + ly * 0.5f) * c->s), (pm > 0.15f ? 0.5f : tv) * sh, m);
+				continue;
 			}
+			fill_disc(c, x, y, r, 0.03f * sh, m);
+			int nbl = pm > 0.15f ? 6 : 4; /* sedge: a fuller fan */
+			for (int q = 0; q < nbl; q++) {
+				float an = hz * 9.0f + q * (US_TAU / nbl);
+				float L = r * (1.3f + 0.3f * (q & 3));
+				hl(c, x, y, x + cosf(an) * L + lx, y + sinf(an) * L * 0.8f + ly, tv * sh * (0.7f + 0.3f * hx), m);
+			}
+		}
+		/* the wet meadow's flowers: buttercups, campion, ox-eye daisies, meadowsweet; the bass opens them */
+		float fl = (1.0f - snow) * (0.4f + 0.6f * (spring + summer));
+		int nf = (int)((400.0f + 900.0f * dens) * fl);
+		for (int i = 0; i < nf; i++) {
+			float hx = hsh(i * 1.71f, st->seed_off + 2.2f), hy = hsh(i * 1.31f, 4.1f), hk = hsh(i * 0.7f, 6.6f);
+			float x = hx * st->A, y = hy, cc, hb;
+			bank_at(st, x, &cc, &hb);
+			if (fabsf(y - cc) < hb + 0.006f || oxbow_at(st, x, y) > -0.003f)
+				continue;
+			float pm, ph;
+			patch_at(st, x, y, &pm, &ph);
+			if (pm < -0.15f || ph > 0.3f) /* not in the rough grass or the hollows */
+				continue;
+			uint8_t fm = hk < 0.35f ? US_MAT_LIGHT : hk < 0.65f ? US_MAT_BLOOM : US_MAT_ACCENT;
+			float sh = shade_at(st, x, y);
+			float rr = (0.0011f + 0.0013f * hy) * (0.8f + 0.5f * bloom);
+			float v = (0.36f + 0.26f * hx) * sh * (0.75f + 0.25f * bloom);
+			float g = gust_at(st, x) * 0.004f;
+			if (crisp) {
+				if ((i & 1) == 0)
+					us_put(c, (int)(x * c->s), (int)(y * c->s), 0.62f + 0.3f * hx, fm);
+			} else
+				us_point(c, x + st->wdx * g, y + st->wdy * g, rr, v, fm);
+		}
+		/* clumps of scrub (sallow, bramble, alder buckthorn), most at the edges of the hollows */
+		uint8_t sm = autumn > 0.6f ? US_MAT_EARTH : US_MAT_LEAF;
+		int nsc = (int)(26 + 60 * dens), placed = 0;
+		for (int i = 0; i < 260 && placed < nsc; i++) {
+			float hx = hsh(i * 2.71f, st->seed_off + 13.0f), hy = hsh(i * 1.61f, 21.0f), hj = hsh(i * 0.53f, 3.3f);
+			float x = hx * st->A, y = hy, cc, hb;
+			bank_at(st, x, &cc, &hb);
+			if (fabsf(y - cc) < hb + 0.03f || oxbow_at(st, x, y) > -0.01f)
+				continue;
+			float pm, ph;
+			patch_at(st, x, y, &pm, &ph);
+			if (fabsf(ph - 0.2f) > 0.28f && pm > -0.1f) /* by the hollows or out in the rough */
+				continue;
+			placed++;
+			float sh = shade_at(st, x, y);
+			float R = (0.009f + 0.012f * hj) * (1.0f - 0.3f * snow);
+			scrub(c, st, x, y, R, hj, crisp ? 0.42f * sh : 0.035f * sh, (crisp ? 0.58f : 0.42f) * sh * lush, sm);
+		}
+		/* reeds fringing the oxbow, leaning over its water */
+		if (st->ox_on) {
+			int nr = (int)(40 + 50 * dens);
+			uint8_t rm = winter > 0.6f ? US_MAT_STEM : US_MAT_LEAF;
+			for (int i = 0; i < nr; i++) {
+				float h1 = hsh(i * 3.3f, 7.0f), h2 = hsh(i * 1.9f, 2.0f);
+				float an = st->ox_a0 + (st->ox_a1 - st->ox_a0) * (0.06f + 0.88f * (i + h1) / nr);
+				if (us_noise2(an * 2.5f, st->seed_off + 3.0f) < -0.25f) /* gaps of open water between the beds */
+					continue;
+				float side = (i & 1) ? 1.0f : -1.0f, rr = 1.0f + side * (st->ox_w / fminf(st->ox_ax, st->ox_ay)) * (0.7f + 0.9f * h2);
+				rr *= ox_rad(st, an);
+				float x = st->ox_x + cosf(an) * st->ox_ax * rr, y = st->ox_y + sinf(an) * st->ox_ay * rr;
+				if (crisp) {
+					float tx = x - cosf(an) * side * 0.008f, ty = y - sinf(an) * side * 0.008f;
+					us_line(c, x, y, tx + st->wdx * gust_at(st, x) * 0.01f, ty, 0.001f, 0.5f * lush, winter > 0.6f ? US_MAT_STEM : US_MAT_LEAF);
+					continue;
+				}
+				float inward = an + (side > 0 ? US_PI : 0.0f); /* toward the water */
+				float g = gust_at(st, x) * 2.0f;
+				float pts[2 * 7];
+				int n = 0;
+				pts[2 * n] = x, pts[2 * n + 1] = y, n++;
+				float bl[5][4];
+				for (int b = 0; b < 5; b++) {
+					float a0 = inward + (b / 4.0f - 0.5f) * 2.6f + (hsh(i + b, 3.0f) - 0.5f) * 0.6f;
+					float L = (0.007f + 0.018f * hsh(i * 1.3f + b * 0.37f, 9.0f) * hsh(i * 0.7f + b, 4.0f)) * (1.0f - 0.4f * winter);
+					float tx = x + cosf(a0) * L + st->wdx * g * L, ty = y + sinf(a0) * L + st->wdy * g * L;
+					bl[b][0] = x, bl[b][1] = y, bl[b][2] = tx, bl[b][3] = ty;
+					pts[2 * n] = us_lerp(x, tx, 0.6f), pts[2 * n + 1] = us_lerp(y, ty, 0.6f), n++;
+				}
+				fill_poly(c, pts, n, 0.03f, rm);
+				for (int b = 0; b < 5; b++)
+					hl(c, bl[b][0], bl[b][1], bl[b][2], bl[b][3], (0.26f + 0.12f * h2) * lush, rm);
+				if (h1 > 0.8f) /* a cattail */
+					us_line(c, bl[2][2], bl[2][3], bl[2][2] + (bl[2][2] - x) * 0.25f, bl[2][3] + (bl[2][3] - y) * 0.25f, 0.0026f, 0.45f, US_MAT_STEM);
+			}
+		}
+	}
 
-	/* lines of scrub between the stretches of floodplain: here only the odd taller tree standing in them
-	 * (the scrub itself is in the land fill) */
-	float br = 0.0093f, bv = (crisp ? 0.8f : 0.36f) * (0.8f + 0.2f * lush);
-	if (crisp && snow > 0.5f)
-		bv = 0.8f; /* bare scrub must stand above the bright snowfield fill */
-	for (int sd = 0; sd < 2; sd++) {
-		for (int k = 0; k <= st->ncol[sd]; k++) {
-			float hx = st->hx[sd][k];
-			if (hx < -0.05f || hx > st->A + 0.05f)
+	/* copses of alder and willow standing out on the floodplain: a huddle of leafy crowns, lit on the upper left,
+	 * leaning a little with the gust */
+	{
+		float br = 0.0093f, bv = (crisp ? 0.8f : 0.46f) * (0.8f + 0.2f * lush);
+		if (crisp && snow > 0.5f)
+			bv = 0.8f;
+		int ncp = (int)(4 + 4 * dens), placed = 0;
+		for (int i = 0; i < 80 && placed < ncp; i++) {
+			float x0 = hsh(i * 4.3f, st->seed_off + 31.0f) * st->A, y0 = hsh(i * 2.9f, 17.0f), cc, hb;
+			bank_at(st, x0, &cc, &hb);
+			if (fabsf(y0 - cc) < hb + 0.09f || oxbow_at(st, x0, y0) > -0.04f || y0 < 0.03f || y0 > 0.97f)
 				continue;
-			if (!st->hk[sd][k])
-				continue;
-			for (float d = D0 + 0.03f; d < 0.7f; d += 0.055f) {
-				int j = (int)(d / 0.055f);
-				float hj = hsh(j + k * 17.0f, sd + 3.0f), hj2 = hsh(j * 1.9f + k, sd + 11.0f);
-				if (hj < 0.62f)
-					continue;
-				float dd = d + (hj2 - 0.5f) * 0.03f;
-				if (us_noise2(dd * 7.0f, (k * 7 + sd * 3 + 1) * 2.11f + 9.0f) <= -0.2f) /* not in a gap */
-					continue;
-				float x, y;
-				land_xy(st, sd, hx + st->hlean[sd][k] * dd, dd, &x, &y);
-				if (y < -0.05f || y > 1.05f)
-					continue;
+			placed++;
+			int nt = 3 + (int)(3.0f * hsh(i, 5.0f));
+			for (int k = 0; k < nt; k++) {
+				float hj = hsh(i * 7.0f + k, 2.0f), hj2 = hsh(k * 1.7f + i, 9.0f);
+				float x = x0 + (hj - 0.5f) * 0.07f, y = y0 + (hj2 - 0.5f) * 0.05f;
 				float sh = shade_at(st, x, y);
-				float rr = br * (1.9f + 1.0f * hj2);
-				float sx = 0.0015f * wind * lgrid(st, st->lgust, x, y) + 0.006f * gust_at(st, x) * st->wdx;
-				bush(c, st, x + sx, y + 0.006f * gust_at(st, x) * st->wdy, rr, bv * sh, hedge_m, hj);
+				float rr = br * (1.8f + 1.4f * hj2) * (k == 0 ? 1.3f : 1.0f);
+				/* each crown: a huddle of dark leaf masses, scalloped lit rims, its shadow down-right */
+				if (!crisp)
+					fill_disc(c, x + rr * 0.45f, y + rr * 0.4f, rr * 1.05f, 0.02f * sh, US_MAT_EARTH);
+				scrub(c, st, x, y, rr, hj, crisp ? 0.5f * sh : 0.04f * sh, (crisp ? 0.7f : 0.5f) * bv / 0.46f * sh * lush, hedge_m);
 				if (snow > 0.3f && !crisp)
 					harc(c, x - rr * 0.2f, y - rr * 0.2f, rr * 0.6f, 3.4f, 5.6f, 0.5f * snow, US_MAT_ACCENT);
 			}
@@ -1538,6 +1563,90 @@ static void draw_land(us_canvas *c, st_t *st, const us_ctx *ctx, float wind, flo
 	}
 }
 
+/* ---- the wild floodplain --------------------------------------------------- */
+
+/* the patch map: pm (wet meadow ~0, sedge > 0, rough grass < 0) and ph (> ~0.2: a marshy hollow) */
+static void build_patches(st_t *st, float A)
+{
+	if (st->pg_A == A)
+		return;
+	st->pg_A = A;
+	float so = st->seed_off;
+	for (int j = 0; j < PGH; j++)
+		for (int i = 0; i < PGW; i++) {
+			float x = A * i / (PGW - 1), y = (float)j / (PGH - 1);
+			/* elongated a little along the valley, like ground laid down by floods */
+			st->pg_m[j * PGW + i] = us_noise2(x * 2.6f + so, y * 4.2f) * 0.75f + us_noise2(x * 7.0f, y * 9.0f + so) * 0.3f;
+			st->pg_h[j * PGW + i] = us_noise2(x * 3.3f - so, y * 5.5f + 11.0f) * 0.8f + us_noise2(x * 9.0f + 4.0f, y * 12.0f) * 0.25f;
+		}
+}
+
+static void patch_at(const st_t *st, float x, float y, float *pm, float *ph)
+{
+	float fx = us_clampf(x / st->A, 0, 1) * (PGW - 1.001f), fy = us_clampf(y, 0, 1) * (PGH - 1.001f);
+	int i = (int)fx, j = (int)fy;
+	float tx = fx - i, ty = fy - j;
+	const float *a = st->pg_m + j * PGW + i, *b = st->pg_h + j * PGW + i;
+	*pm = us_lerp(us_lerp(a[0], a[1], tx), us_lerp(a[PGW], a[PGW + 1], tx), ty);
+	*ph = us_lerp(us_lerp(b[0], b[1], tx), us_lerp(b[PGW], b[PGW + 1], tx), ty);
+}
+
+/* the oxbow's radius factor along its loop: an old meander is never a true ellipse */
+static float ox_rad(const st_t *st, float an)
+{
+	return 1.0f + 0.09f * sinf(an * 2.0f + st->seed_off) + 0.05f * sinf(an * 5.0f + 2.0f * st->seed_off);
+}
+
+/* the oxbow's water: > 0 inside (how far in from its edge), < 0 outside (the distance to it) */
+static float oxbow_at(const st_t *st, float x, float y)
+{
+	if (!st->ox_on)
+		return -1.0f;
+	float u = (x - st->ox_x) / st->ox_ax, w = (y - st->ox_y) / st->ox_ay;
+	float e = sqrtf(u * u + w * w);
+	if (e < 0.6f || e > 1.5f)
+		return -1.0f;
+	float an = atan2f(w, u);
+	e /= ox_rad(st, an);
+	float rel = an - st->ox_a0;
+	while (rel < 0)
+		rel += US_TAU;
+	float span = st->ox_a1 - st->ox_a0, f = rel / span;
+	if (f > 1.0f)
+		return -1.0f;
+	/* silted up at both ends, wider and narrower along the loop */
+	float wd = st->ox_w * us_smooth(0.0f, 0.18f, f) * us_smooth(1.0f, 0.82f, f) * (0.8f + 0.35f * sinf(f * 9.0f + st->seed_off));
+	float dd = fabsf(e - 1.0f) * fminf(st->ox_ax, st->ox_ay);
+	return wd - dd;
+}
+
+/* place the oxbow on whichever bank has more room at the middle of the reach */
+static void place_oxbow(st_t *st, float A)
+{
+	us_rng *r = &st->crng;
+	float x = A * us_randr(r, 0.3f, 0.7f), cc, hb;
+	bank_at(st, x, &cc, &hb);
+	float top = cc - hb - 0.04f, bot = 1.0f - (cc + hb) - 0.04f;
+	int up = top > bot;
+	float gap = up ? top : bot;
+	st->ox_on = gap > 0.12f;
+	if (!st->ox_on)
+		return;
+	st->ox_x = x;
+	st->ox_ay = fminf(gap * 0.36f, 0.1f);
+	st->ox_ax = us_randr(r, 0.13f, 0.19f);
+	st->ox_y = up ? cc - hb - 0.04f - gap * 0.5f : cc + hb + 0.04f + gap * 0.5f;
+	st->ox_w = 0.011f;
+	/* the old meander's cut faces the river: the crescent opens toward it */
+	float face = up ? US_PI * 0.5f : -US_PI * 0.5f, open = us_randr(r, 1.2f, 1.6f);
+	st->ox_a0 = face + open * 0.5f;
+	st->ox_a1 = st->ox_a0 + US_TAU - open;
+	while (st->ox_a0 > US_PI) {
+		st->ox_a0 -= US_TAU;
+		st->ox_a1 -= US_TAU;
+	}
+}
+
 /* the land filled per pixel, softly: every stretch of floodplain its own tone, a faint grain of grass, no
  * outlines; the riverside grass strip, and sand on the inside of each bend. The fields barely move (the channel drifts over minutes), so the classification is cached and a
  * quarter of the columns are refreshed each frame; only the water edge is exact every frame. Cloud shadows
@@ -1549,7 +1658,6 @@ static void land_fill(us_canvas *c, st_t *st, const us_ctx *ctx)
 	float snow = us_smooth(0.5f, 0.85f, winter);
 	float ripe = us_smooth(0.3f, 0.7f, 0.6f * summer + autumn);
 	float inv = 1.0f / c->s;
-	float spc = crisp ? 3.0f * inv : 0.0062f;
 	/* tone scale: the pixel palette needs a few steps of headroom, ink sits low and dark */
 	float K = crisp ? 0.82f : 0.4f;
 	int full = 0;
@@ -1569,6 +1677,11 @@ static void land_fill(us_canvas *c, st_t *st, const us_ctx *ctx)
 		full = 1;
 	}
 	st->lc_phase = (st->lc_phase + 1) & 15;
+	build_patches(st, st->A);
+	if (!st->ox_on && st->ox_w == 0.0f) {
+		place_oxbow(st, st->A);
+		st->ox_w = st->ox_w > 0 ? st->ox_w : -1.0f; /* placed (or no room): only once */
+	}
 	for (int px = 0; px < c->w; px++) {
 		if (!(full || ((px + st->lc_phase) & 15) == 0))
 			continue;
@@ -1577,7 +1690,6 @@ static void land_fill(us_canvas *c, st_t *st, const us_ctx *ctx)
 		bank_at(st, x, &cc, &hb);
 		float ins[2] = {inside_at(st, x, -1.0f), inside_at(st, x, 1.0f)};
 		float sn = us_noise2(x * 9.0f, st->seed_off + 2.0f);
-		int kk[2] = {0, 0};
 		uint8_t *ci = st->lc_ink + px, *cm = st->lc_mat + px;
 		for (int py = 0; py < c->h; py++, ci += c->w, cm += c->w) {
 			float v;
@@ -1616,115 +1728,44 @@ static void land_fill(us_canvas *c, st_t *st, const us_ctx *ctx)
 					}
 				}
 				m = US_MAT_EARTH;
-			} else if (d < D0) {
-				if (snow > 0.5f) {
-					v = 0.62f * (crisp ? 1.0f : 0.5f);
-					m = US_MAT_ACCENT;
-				} else {
-					v = 0.26f * K;
-					m = US_MAT_LEAF;
-				}
 			} else {
-				int k = kk[sd], nc = st->ncol[sd];
-				const float *hx = st->hx[sd], *hlv = st->hlean[sd];
-				while (k + 1 < nc && x > hx[k + 1] + hlv[k + 1] * d)
-					k++;
-				while (k > 0 && x < hx[k] + hlv[k] * d)
-					k--;
-				kk[sd] = k;
-				float xl = hx[k] + hlv[k] * d, xr = hx[k + 1] + hlv[k + 1] * d;
-				float p = (x - xl) / (xr - xl);
-				const float(*e)[2] = st->bd[sd][k];
-				int b = 0;
-				while (b < NBAND - 1 && d > e[b + 1][0] + (e[b + 1][1] - e[b + 1][0]) * p)
-					b++;
-				float da = e[b][0] + (e[b][1] - e[b][0]) * p;
-				const field_t *f = &st->fd[sd][k][b];
-				float X = x - xl, Y = d - da;
-				/* the grass grain: short strokes laid along the field's lie, broken by a hash (no rows) */
-				float pr = (-f->sa * X + f->ca * Y) / (spc * f->sp);
-				uint32_t gh = (uint32_t)(int)(pr * 1.7f) * 0x9E3779B1u ^ (uint32_t)(px >> 1) * 0x85EBCA77u;
-				gh ^= gh >> 15;
-				gh *= 0x2C1B3C6Du;
-				gh ^= gh >> 13;
-				float rib = (float)(gh & 255) * (1.0f / 255.0f);
-				/* neighbouring fields differ gently: a narrow tone range, and on the pixel grid every field sits
-				 * inside one palette step */
-				float tn = 1.0f + 0.45f * (f->tone - 1.0f);
+				/* the wild floodplain: soft-edged patches following noise, no field lines */
+				float pm, ph;
+				patch_at(st, x, y, &pm, &ph);
+				float ox = oxbow_at(st, x, y); /* > 0 inside the oxbow's water, its margin just outside */
+				uint32_t hh = (uint32_t)px * 0x9E3779B1u ^ (uint32_t)(py >> 1) * 0x85EBCA77u;
+				hh ^= hh >> 13;
+				hh *= 0x5bd1e995u;
+				hh ^= hh >> 15;
+				float gr = (float)(hh & 255) * (1.0f / 255.0f); /* the grass grain */
 				if (snow > 0.5f) {
-					v = 0.62f * (crisp ? 1.0f : 0.5f);
+					v = (ox > 0 ? 0.4f : 0.62f - 0.1f * ph) * (crisp ? 1.0f : 0.5f);
 					m = US_MAT_ACCENT;
-				} else if (f->kind == F_MEADOW) {
-					/* the grass grain: a soft wandering texture (the stems lie where the wind laid them) */
-					v = crisp ? 0.23f * tn : (0.23f + 0.03f * rib) * tn * K;
-					m = ripe > 0.5f && f->tone > 1.05f ? US_MAT_LIGHT : US_MAT_LEAF;
+				} else if (ox > 0) { /* the oxbow's still water, dark, a lighter rim of shallows */
+					v = crisp ? (ox < 0.35f * st->ox_w ? 0.2f : 0.12f) : (0.02f + 0.05f * us_sat(1.0f - ox / st->ox_w * 1.5f));
+					m = US_MAT_WATER;
 				} else {
-					v = crisp ? 0.21f * tn : (0.205f + 0.025f * rib) * tn * K;
-					m = US_MAT_LEAF;
-				}
-				/* hedgerows: one soft, lumpy band along a boundary, lit on its upper-left edge, its shadow
-				 * falling on the field below-right; gaps here and there */
-				{
-					float hw0 = crisp ? 0.0125f : 0.0115f, best = 2.0f, sgn = 0, along = 0;
-					int hid = 0;
-					/* the hedges either side of this column (screen-horizontal offset) */
-					if (X < hw0 * 1.7f && st->hk[sd][k]) {
-						best = X / hw0;
-						sgn = 1.0f; /* the field lies to the right: the hedge's shadow side */
-						along = d;
-						hid = k * 7 + sd * 3 + 1;
+					float sedge = us_smooth(0.12f, 0.42f, pm), rough = us_smooth(-0.08f, -0.38f, pm);
+					float hollow = us_smooth(0.18f, 0.45f, ph) + 0.8f * us_smooth(-0.025f, 0.0f, ox);
+					hollow = us_sat(hollow);
+					if (crisp) {
+						/* palette steps: rough grass, meadow, sedge a step lighter, hollows a step darker */
+						v = sedge > 0.5f ? 0.3f : 0.22f;
+						uint32_t h2 = (uint32_t)px * 0x85EBCA77u ^ (uint32_t)py * 0x9E3779B1u;
+						h2 ^= h2 >> 15;
+						h2 *= 0x2C1B3C6Du;
+						h2 ^= h2 >> 12;
+						if (rough > 0.5f && (h2 & 255) < 80) /* tussocky grass */
+							v = 0.27f;
+						if (hollow > 0.5f)
+							v = 0.15f;
+					} else {
+						v = (0.24f + 0.05f * sedge - 0.02f * rough + 0.025f * (gr - 0.5f) * (1.0f + rough)) * K;
+						v *= 1.0f - 0.45f * hollow;
 					}
-					if (xr - x < hw0 * 1.7f && st->hk[sd][k + 1] && (xr - x) / hw0 < best) {
-						best = (xr - x) / hw0;
-						sgn = -1.0f;
-						along = d;
-						hid = (k + 1) * 7 + sd * 3 + 1;
-					}
-					/* along the band edges: the near edge belongs to the band below, the far to this one */
-					float db = e[b + 1][0] + (e[b + 1][1] - e[b + 1][0]) * p;
-					float ys = sd ? 1.0f : -1.0f; /* d grows down the screen on the near bank */
-					if (b > 0 && st->fd[sd][k][b - 1].edge == 1 && Y < hw0 * 1.7f && Y / hw0 < best) {
-						best = Y / hw0;
-						sgn = ys; /* the field is further from the river than the hedge */
-						along = x * 1.3f;
-						hid = k * 11 + b * 5 + sd * 2 + 40;
-					}
-					if (b < NBAND - 1 && f->edge == 1 && db - d < hw0 * 1.7f && (db - d) / hw0 < best) {
-						best = (db - d) / hw0;
-						sgn = -ys;
-						along = x * 1.3f;
-						hid = k * 11 + (b + 1) * 5 + sd * 2 + 40;
-					}
-					if (best < 1.7f) {
-						float n1 = us_noise2(along * 55.0f, hid * 1.37f + st->seed_off);
-						float gap = us_noise2(along * 7.0f, hid * 2.11f + 9.0f);
-						float wl = 0.62f + 0.38f * n1 + 0.25f * us_noise2(along * 14.0f, hid + 3.0f); /* lumps + width */
-						if (gap > -0.3f && wl > 0.15f) {
-							float u = best / wl;
-							/* the side facing the sun (sgn < 0: lit side toward the field) */
-							float uu = u * (sgn > 0 ? 1.0f : -1.0f); /* -1 lit edge .. +1 shadow edge */
-							if (u < 1.0f) {
-								float dome = sqrtf(1.0f - u * u);
-								float lit = us_sat(0.45f + 0.5f * dome - 0.45f * uu);
-								float hv = (crisp ? 0.36f + 0.4f * lit : 0.08f + 0.17f * lit) * (0.85f + 0.3f * n1);
-								if (!crisp) {
-									uint32_t hh = (uint32_t)px * 0x9E3779B1u ^ (uint32_t)py * 0x85EBCA77u;
-									hh ^= hh >> 13;
-									hh *= 0x5bd1e995u;
-									hh ^= hh >> 15;
-									hv *= 0.82f + 0.36f * (float)(hh & 255) / 255.0f;
-								}
-								if (snow > 0.5f) { /* bare and dark against the snow */
-									hv = crisp ? 0.3f + 0.15f * lit : 0.08f + 0.1f * lit;
-									m = US_MAT_STEM;
-								} else
-									m = US_MAT_LEAF;
-								v = hv;
-							} else if (u < 1.6f && sgn > 0) {
-								v *= crisp ? 0.8f : 0.6f; /* its shadow on the field */
-							}
-						}
-					}
+					m = (ripe > 0.5f && sedge > 0.5f) ? US_MAT_LIGHT : US_MAT_LEAF;
+					if (d < D0 && !crisp) /* the riverside strip: a touch brighter, fresh growth by the water */
+						v *= 1.0f + 0.12f * (1.0f - d / D0);
 				}
 			}
 			*ci = (uint8_t)(v * shf * 255.0f + 0.5f);
