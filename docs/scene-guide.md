@@ -50,8 +50,14 @@ const us_scene_vt us_scene_<id> = {"<id>", "<Name>", <default trails 0..1>, crea
   leaps, a seed lets go, a bird takes off) whose own motion is then smooth. Prefer travelling waves (phase
   offset by position: `sin(x * k - drift * w)`) over everything swaying in unison.
 - Make louder mean more light, motion and life. Check with `python3 tools/reactivity.py <scene>` and compare
-  against `docs/superpowers/plans/round8-baseline.txt`. Targets: TBD after pilot (follow, jerk vs baseline,
-  isolated-drum lifts, gapCalm < 1).
+  against `docs/superpowers/plans/round8-baseline.txt`. Targets (set from the Meadow pilot):
+  - **jerk** ≤ 0.5 × the scene's baseline on every track, and ≤ 0.6 (Meadow: 0.07–0.15). Storm's lightning
+    may push its own jerk above 0.6; nothing else may.
+  - **follow** ≥ baseline − 0.05 per track, and ≥ 0.3 on techno, ambient and field (Meadow: 0.78 / 0.69 /
+    0.50). Hiphop is exempt (its level proxy anti-correlates on the sparse beat; Meadow −0.09).
+  - **kickL** ≥ 1.1 on breaks and arps (Meadow 1.27 / 1.16); **snareL** ≥ 1.0 where measured.
+  - **gapCalm** < 1, aim ≤ 0.6 (Meadow 0.44). **dMed** ≤ 2 × baseline (alive, not frantic).
+  - **Perf:** ink 720p avg_frame ≤ 1.2 × the scene's *serial* baseline (lushness gives way first).
 - **Nature only.** No people, figures, buildings, fences, lights, signs or vehicles. Animals have real bodies.
 - **Ink fills.** Dense plants and creatures are dark-filled (darker than what's behind, hiding it) with a
   fine bright hairline rim, so layers read in depth. Pixel keeps solid silhouettes.
