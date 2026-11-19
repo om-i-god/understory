@@ -1,47 +1,40 @@
 /* Understory scene: Rain — rain over a wet meadow at eye level; snow in winter.
  *
- * Back to front: drifting rain clouds (soft in Ink, posterised tone bands in Pixel), a far ridge with fog
- * banks along it, a treeline of conifers and round-headed trees along the horizon with a farmhouse whose lit
- * windows glow (and shine back from the puddles) and whose smoke leans with the wind, a hedgerow across the
- * middle distance, then the meadow running toward us in perspective: a farm track whose wheel ruts hold
- * rainwater, stones kicked to its edges, a fence whose wires bead with drops that drip off, grass in
- * tussocks, wildflowers in drifts along the verge and round the puddles that nod when drops strike them, and
- * puddles holding the pale sky. Every drop has a depth: far drops are short faint hairlines that vanish just
- * under the horizon, near drops are long bright streaks that fall the whole height of the frame. Where a
- * drop lands in a puddle it opens a ripple ring (two crests, flattened by perspective, clipped by the
- * puddle); on open ground it throws up a little crown of droplets. The puddles grow and merge as the world
- * gets wetter and shrink as it dries.
+ * Back to front: drifting rain clouds (soft in Ink, posterised tone bands in Pixel) with a pale break where the
+ * light comes through, a far ridge with fog banks along it, a treeline of conifers and round-headed trees along
+ * the horizon, a lush hedgerow across the middle distance, then the meadow running toward us in perspective: a
+ * brook meandering down to our feet between reed beds and mossy banks, a weeping willow leaning over it, stones
+ * at its edges, grass in tussocks, wildflowers in drifts along the banks and round the puddles that nod when
+ * drops strike them, rushes at the puddles' edges, and puddles holding the pale sky. Every drop has a depth:
+ * far drops are short faint hairlines that vanish just under the horizon, near drops are long bright streaks that
+ * fall the whole height of the frame. Where a drop lands in a puddle or the brook it opens a ripple ring (two
+ * crests, flattened by perspective, clipped by the water); on open ground it throws up a little crown of
+ * droplets. The puddles grow and merge as the world gets wetter and shrink as it dries.
  * Winter turns the drops into slow flakes that whiten the meadow, freeze the puddles, cap the trees and
  * build a drift along the foreground that buries the grass.
  *
- * Living detail: a crow on a fence post, a frog on the lip of the near puddle, an orb web in the corner of
- * the fence beaded with rain, rainwater running down the ruts, mist lying along the horizon. Foxgloves at the
- * front corners (one-sided spikes of drooping bells; seed pods in autumn, gone under snow), a blackbird
- * working the turf (it hops, cocks its head, stabs and hauls up a worm), a snail gliding over a flat stone
- * with a silver trail, and mushrooms pushing up at the stones' feet as the meadow gets wet (more in autumn).
+ * Living detail: a crow on a mossy boulder by the brook, a frog on the lip of the near puddle, an orb web strung
+ * between two rushes beaded with rain, drops gathering on the willow's strand tips and dripping off, mist lying
+ * along the horizon. Foxgloves and ferns at the front corners, a blackbird working the turf (it hops, cocks its
+ * head, stabs and hauls up a worm), a snail gliding over a flat stone with a silver trail, and mushrooms pushing
+ * up at the stones' feet as the meadow gets wet (more in autumn).
  * Pixel: the meadow is laid in swathes of lusher grass and dark sodden hollows in perspective, with a wet
  * sheen at the horizon and a dark hedgerow.
  *
- * Audio — each drum has its own answer:
- *        kick  -> a sheet of heavy near rain sweeps across, the rain is driven hard for a moment (longer,
- *                 brighter streaks), a gust throws grass and flowers sideways, a heavy drop (crown + jet)
- *                 falls into the near puddle and a big double ring opens on every other puddle;
- *        snare -> a burst of drops: crowns of spray splay up all over the meadow, every puddle is pocked
- *                 with quick rings, the grass shudders, the crow throws up its wings, the frog may leap in;
- *        hats  -> the drizzle glints (a scatter of bright droplets for an instant), the spray knocks off the
- *                 next fence post along, the fattest bead drips off the wire, the web and wet stones catch
- *                 the light.
- *        level -> steady rain, a heavier, lighter sky and brighter water; highs (+ world wind) -> wind slant +
- *        gusts; bass -> heavier, faster near drops; bands 10..19 -> slow triple-crest rings, one puddle per
- *        band, so a melody rings across the field; hat bands 24..29 also spray the posts; the first beat
- *        after a lull startles the crow into a loop over the meadow; low mids -> the frog's throat sac;
- *        sub -> the horizon mist; swell -> lamplight in the farmhouse (a gable window lights), stoked smoke,
- *        thicker mist; centroid -> light in the clouds; width -> the slant; air -> glints on the wire and
- *        the web; level -> the rut streams run faster.
- *        life: kick -> the foxgloves are knocked over and swing straight back, the blackbird hops;
- *        snare -> water flicks off every foxglove bell and the spikes shake, the snail pulls its horns in,
- *        the blackbird jerks its tail (sometimes flies off to a new patch, as it does when the crow goes);
- *        hats -> a drop glints on a bell lip, the snail's trail and the wet mushroom caps shine.
+ * Audio: the music moves through the meadow as weather, never as a jolt (core flow signals):
+ *        gust (kick + low end) -> the rain slants harder and its streaks lengthen; the grass, reeds, ferns,
+ *                 foxgloves and the willow's curtain bow under it in a front that rolls across the field;
+ *        ripple (snare + mids) -> the grass and reed tips shiver, the willow strands flutter;
+ *        shimmer (hats + air) -> the drizzle glints, wet stones, the web, the beads and the snail's trail shine;
+ *        level -> steady rain, a heavier, lighter sky and brighter water; swell -> the break in the clouds
+ *        opens and its pale light lies on the puddles; sub -> the horizon mist; centroid -> light in the
+ *        clouds; width -> the slant; low mids -> the frog's throat sac; bands 10..19 -> slow triple-crest
+ *        rings, one puddle per band, so a melody rings across the field; hat bands 24..29 shake spray off the
+ *        reed heads along the brook; level -> the brook runs faster.
+ *        The hits only spawn things whose own motion is natural: a kick lets a sheet of heavy near rain go
+ *        and a heavy drop into the near puddle (rings open on the others); a snare throws crowns of spray off
+ *        the meadow and pocks the puddles, startles the frog in, the snail's horns, the blackbird off; a hat
+ *        shakes the fattest bead off the willow; the first beat after a lull startles the crow into a loop.
  *        Silence keeps a light drizzle / a few flakes, a breathing frog, drifting mist.
  * Density: 0 = a sparse drizzle even at the loudest, 1 = a downpour.
  * World: reads season (snow), wind, moisture (puddle size), daylight; writes moisture + water_level.
@@ -58,9 +51,9 @@
 #define MAX_TREES 46
 #define MAX_TUFT 640
 #define MAX_FLW 110   /* meadow flowers */
-#define NPOST 14      /* fence posts along the track */
-#define MAX_BEAD 48   /* raindrops beading on the fence wire */
-#define NSMOKE 26
+#define NREEDB 8      /* reed beds along the brook whose heads throw spray (hat bands) */
+#define MAX_BEAD 48   /* raindrops beading on the willow's strand tips */
+#define NWSTR 90      /* willow strands */
 #define MAX_BLADES 110
 #define NDRIFT 160
 #define MAX_CROWN 128 /* snare: crowns of spray thrown up off the meadow */
@@ -119,12 +112,12 @@ typedef struct {
 
 typedef struct {
 	int st, worm; /* 0 standing, 1 hopping, 2 stabbing for a worm, 3 flying to a new patch */
-	float u, z, d, t, wait, cool, flick, u0, u1, z0, z1;
+	float u, z, d, t, wait, cool, flick, ft, u0, u1, z0, z1;
 } bbird_t;
 
 typedef struct {
-	int span;     /* fence span (post k .. k+1) */
-	float f, size, wire;
+	int strand;   /* which willow strand it hangs from */
+	float size;
 } bead_t;
 
 typedef struct {
@@ -133,8 +126,8 @@ typedef struct {
 	flw_t fw[MAX_FLW];
 	bead_t bd[MAX_BEAD];
 	int nbd;
-	float bead_acc, track_u0, track_u1, track_bend, house_u, smoke_t, fence_side;
-	float sx[NSMOKE], sy[NSMOKE], sa[NSMOKE];
+	float bead_acc, track_u0, track_u1, track_bend, bank_side; /* the brook's course; the willow + boulder bank */
+	float wsx[NWSTR], wsy[NWSTR]; /* where each willow strand ended last frame (its tip: beads hang there) */
 	float so; /* seed offset for terrain noise */
 	drop_t d[MAX_DROPS];
 	int nd;
@@ -155,20 +148,22 @@ typedef struct {
 	uint16_t sky_x[SKY_WMAX], sky_t[SKY_WMAX]; /* sky_blit column cache */
 	uint16_t ridge_row[SKY_WMAX];              /* pixel clouds stop at the ridge */
 	/* musical envelopes (real time) */
-	float kprev, kg, kgs, swell_s, cent_s, width_s, sub_s, lm_s, air_s, since_beat;
+	float kprev, kgs, swell_s, cent_s, width_s, sub_s, lm_s, air_s, since_beat;
+	/* this frame's flow: gust / ripple / shimmer (0..1 above idle), the gust lean, the ripple flutter, the clock */
+	float gu, ri, sh, bow, rat, mclock;
 	float bavg[US_NBANDS], bcool[US_NBANDS], pacc[MAX_PUD];
-	float crown[NPOST], crown_acc[NPOST];
+	float crown[NREEDB], crown_acc[NREEDB];
 	float riv_t, mist_t;
-	/* drums: kick = a sheet of heavy rain + rings on every puddle; snare = crowns of spray off the meadow;
-	 * hats = drizzle glinting in the air + drips off the fence */
+	/* spawns: kick = a sheet of heavy rain + rings on every puddle; snare = crowns of spray off the meadow;
+	 * shimmer = drizzle glinting in the air */
 	crown_t cw[MAX_CROWN];
 	int ncw;
 	glint_t gl[MAX_GLINT];
 	int ngl;
-	float lvl_s, kfast, post_rr, shiv;
+	float lvl_s, kfast, reed_rr, shiv, glint_acc;
 	float stu[NSTONE], stz[NSTONE], sts[NSTONE];
-	/* a crow on a fence post: shuffles its wings on hits, is startled into a loop by the drop */
-	float crow_flap, crow_fly, crow_cool, crow_wing, crow_fdir;
+	/* a crow on a mossy boulder: shuffles its wings, is startled into a loop by the drop */
+	float crow_flap, crow_ft, crow_fly, crow_cool, crow_wing, crow_fdir;
 	/* a frog at the near puddle: throat sac sings the low mids, leaps in on snare hits */
 	int frog_st;
 	float frog_t, frog_cool, frog_side, frog_th;
@@ -177,7 +172,7 @@ typedef struct {
 	fox_t fx[NFOX];
 	float fox_glint;
 	int fox_gb;
-	float sn_u, sn_x, sn_d, sn_e, sn_ph, sn_gl; /* the snail on its stone */
+	float sn_u, sn_x, sn_d, sn_e, sn_et, sn_ph, sn_gl; /* the snail on its stone */
 	bbird_t bb;
 	uint8_t gnd[GND_MAX]; /* pixel meadow: tone class per pixel (static pattern, cached per canvas size) */
 	int gnd_w, gnd_h;
@@ -376,6 +371,230 @@ static void dark_line(us_canvas *c, float ax, float ay, float bx, float by, uint
 	}
 }
 
+/* ---- lush growth: dark-filled masses with a fine lit rim (Ink), solid silhouettes (Pixel) ---- */
+
+/* an overwriting span-filled polygon (darker than what is behind it), one span per crossing pair per row */
+static void fill_span(us_canvas *c, const float *xy, int n, float v, uint8_t mat)
+{
+	if (n < 3 || n > 48)
+		return;
+	float y0 = 1e9f, y1 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, xy[2 * i + 1]);
+		y1 = fmaxf(y1, xy[2 * i + 1]);
+	}
+	int j0 = (int)floorf(y0 * c->s), j1 = (int)ceilf(y1 * c->s);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / c->s, xs[48];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			int i2 = i + 1 == n ? 0 : i + 1;
+			float ay = xy[2 * i + 1], by = xy[2 * i2 + 1];
+			if ((ay <= yc) != (by <= yc))
+				xs[k++] = (xy[2 * i] + (yc - ay) * (xy[2 * i2] - xy[2 * i]) / (by - ay)) * c->s;
+		}
+		for (int a = 1; a < k; a++)
+			for (int b = a; b > 0 && xs[b - 1] > xs[b]; b--) {
+				float tq = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = tq;
+			}
+		uint8_t *ink = c->ink + (size_t)j * c->w, *mt = c->mat + (size_t)j * c->w;
+		for (int q = 0; q + 1 < k; q += 2) {
+			int i0 = (int)ceilf(xs[q] - 0.5f), i1 = (int)floorf(xs[q + 1] - 0.5f);
+			if (i0 < 0)
+				i0 = 0;
+			if (i1 > c->w - 1)
+				i1 = c->w - 1;
+			if (i1 < i0)
+				continue;
+			memset(ink + i0, iv, (size_t)(i1 - i0 + 1));
+			memset(mt + i0, mat, (size_t)(i1 - i0 + 1));
+		}
+	}
+}
+
+/* an overwriting disc, one span per row */
+static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t mat)
+{
+	float rr = r * c->s, cx = x * c->s, cy = y * c->s;
+	if (!(rr > 0) || rr > 4096)
+		return;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	int j0 = (int)floorf(cy - rr), j1 = (int)ceilf(cy + rr);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	for (int j = j0; j <= j1; j++) {
+		float dy = j + 0.5f - cy, q2 = rr * rr - dy * dy;
+		if (q2 <= 0)
+			continue;
+		float hw = sqrtf(q2);
+		int a = (int)ceilf(cx - hw - 0.5f), b = (int)floorf(cx + hw - 0.5f);
+		if (a < 0)
+			a = 0;
+		if (b > c->w - 1)
+			b = c->w - 1;
+		if (a > b)
+			continue;
+		memset(c->ink + (size_t)j * c->w + a, iv, (size_t)(b - a + 1));
+		memset(c->mat + (size_t)j * c->w + a, mat, (size_t)(b - a + 1));
+	}
+}
+
+static uint32_t hsh(uint32_t x)
+{
+	x ^= x >> 16;
+	x *= 0x7feb352du;
+	x ^= x >> 15;
+	x *= 0x846ca68bu;
+	x ^= x >> 16;
+	return x;
+}
+static float hf(uint32_t x) { return (float)(hsh(x) & 0xffffff) / 16777216.0f; }
+
+/* the gust lean at x: a front that rolls across the meadow with the music clock (a travelling wave) */
+static float gust_at(const st_t *st, float x)
+{
+	return st->bow * (0.55f + 0.45f * sinf(x * 5.0f - st->mclock * 4.0f));
+}
+
+/* how far a plant at x leans: the wind's own wander, the gust front, the ripple's flutter */
+static float sway_at(const st_t *st, float x, float k)
+{
+	return us_noise2(x * 2.0f - st->gust_t * 0.6f, k) * (0.03f + 0.16f * st->wind_s) + gust_at(st, x) + 0.3f * st->rat;
+}
+
+/* a clump of reeds or rushes: a fan of long blades, filled dark, the outline lit; under rain on the gust they
+ * bow (the tips drop as well as lean) */
+static void reed_clump(st_t *st, us_canvas *c, float x, float yb, float h, float spread, int nb, uint32_t seed,
+		       float fillv, float rimv, uint8_t fm, int heads)
+{
+	if (nb > 18)
+		nb = 18;
+	float pts[2 * 40];
+	int n = 0;
+	pts[2 * n] = x - spread, pts[2 * n + 1] = yb + 0.002f, n++;
+	float sw = sway_at(st, x, (seed & 1023) * 0.01f);
+	float bowd = 0.6f * fabsf(gust_at(st, x)) * (0.4f + st->rain_amt);
+	float hx[18], hy[18];
+	for (int b = 0; b < nb; b++) {
+		uint32_t hh = hsh(seed + b * 977u);
+		float f = (b + 0.5f) / nb;
+		float bx = x + (f - 0.5f) * 2.0f * spread;
+		float bh = h * (0.55f + 0.45f * hf(hh)) * (1.0f - 0.5f * fabsf(f - 0.5f));
+		float lean = (f - 0.5f) * 0.7f + 1.4f * sw + (hf(hh + 1) - 0.5f) * 0.25f + 0.6f * st->rat * sinf(b * 2.1f + st->mclock * 5.0f);
+		float tx = bx + lean * bh, ty = yb - bh * (1.0f - bowd * (0.5f + 0.5f * hf(hh + 3)));
+		if (b > 0)
+			pts[2 * n] = bx - spread / nb, pts[2 * n + 1] = yb - bh * (0.12f + 0.15f * hf(hh + 2)), n++;
+		pts[2 * n] = tx, pts[2 * n + 1] = ty, n++;
+		hx[b] = tx, hy[b] = ty;
+	}
+	pts[2 * n] = x + spread, pts[2 * n + 1] = yb + 0.002f, n++;
+	fill_span(c, pts, n, fillv, fm);
+	hpoly(c, pts, n, rimv, US_MAT_LEAF);
+	if (heads) /* a few rush seed-heads near the tips */
+		for (int b = 1; b < nb; b += 4) {
+			float hr = 0.0012f + 0.012f * h;
+			us_point(c, hx[b], hy[b] + hr, c->crisp ? 0.0015f : hr * 0.3f, rimv * 1.2f, US_MAT_STEM);
+		}
+}
+
+/* a fern: arching fronds from a crown, each a leafy outline filled dark, rimmed, with a lit midrib */
+static void fern(st_t *st, us_canvas *c, float x, float yb, float sz, uint32_t seed, float fillv, float rimv, uint8_t fm)
+{
+	int nf = 5 + (int)(3 * hf(seed));
+	for (int fi = 0; fi < nf; fi++) {
+		uint32_t h = hsh(seed + fi * 7919u);
+		float f = nf > 1 ? (float)fi / (nf - 1) : 0.5f;
+		float ang = -US_PI * (0.8f - 0.6f * f) + (hf(h) - 0.5f) * 0.2f;
+		float L = sz * (0.75f + 0.35f * hf(h + 1)) * (1.0f - 0.25f * fabsf(f - 0.5f));
+		float sw = sway_at(st, x + cosf(ang) * L * 0.5f, (seed & 255) * 0.03f + fi);
+		float bowd = 0.5f * fabsf(gust_at(st, x)) * (0.4f + st->rain_amt);
+		enum { NP = 11 };
+		float rx[NP + 1], ry[NP + 1], nx[NP + 1], ny[NP + 1];
+		float side = cosf(ang) > 0 ? 1.0f : -1.0f;
+		for (int k = 0; k <= NP; k++) {
+			float u = (float)k / NP;
+			float a2 = ang + side * (1.1f + bowd) * u * u + 1.2f * sw * u + 0.2f * st->rat * u * sinf(fi * 1.7f + st->mclock * 4.0f);
+			float dx = cosf(a2), dy = sinf(a2);
+			if (k == 0)
+				rx[0] = x, ry[0] = yb;
+			else
+				rx[k] = rx[k - 1] + dx * L / NP, ry[k] = ry[k - 1] + dy * L / NP;
+			nx[k] = -dy, ny[k] = dx;
+		}
+		float pts[2 * 48];
+		int n = 0;
+		pts[2 * n] = rx[0], pts[2 * n + 1] = ry[0], n++;
+		for (int k = 1; k < NP; k++) {
+			float u = (float)k / NP, pl = L * 0.14f * sinf(US_PI * (0.1f + 0.9f * u)) * (1.0f - 0.35f * u);
+			pts[2 * n] = rx[k], pts[2 * n + 1] = ry[k], n++;
+			pts[2 * n] = rx[k] - nx[k] * pl + ny[k] * pl * 0.5f, pts[2 * n + 1] = ry[k] - ny[k] * pl - nx[k] * pl * 0.5f, n++;
+		}
+		pts[2 * n] = rx[NP], pts[2 * n + 1] = ry[NP], n++;
+		for (int k = NP - 1; k >= 1; k--) {
+			float u = (float)k / NP, pl = L * 0.14f * sinf(US_PI * (0.1f + 0.9f * u)) * (1.0f - 0.35f * u);
+			pts[2 * n] = rx[k] + nx[k] * pl + ny[k] * pl * 0.5f, pts[2 * n + 1] = ry[k] + ny[k] * pl - nx[k] * pl * 0.5f, n++;
+			pts[2 * n] = rx[k], pts[2 * n + 1] = ry[k], n++;
+		}
+		for (int k = 1; k < NP; k++) { /* filled pinna by pinna: each quad spans only its own rows */
+			int il = 2 * k, ir = n - 2 * k;
+			float q[8] = {rx[k - 1], ry[k - 1], pts[2 * il], pts[2 * il + 1], rx[k + 1], ry[k + 1], pts[2 * ir], pts[2 * ir + 1]};
+			fill_span(c, q, 4, fillv, fm);
+		}
+		float rv = rimv * (0.85f + 0.3f * st->sh * sinf(fi * 2.3f + st->mclock * 3.0f));
+		float mid[2 * (NP + 1)];
+		for (int k = 0; k <= NP; k++)
+			mid[2 * k] = rx[k], mid[2 * k + 1] = ry[k];
+		if (!c->crisp)
+			hpoly(c, pts, n, rv * 0.6f, US_MAT_LEAF);
+		hpoly(c, mid, NP + 1, rv, US_MAT_LEAF);
+	}
+}
+
+/* a band of tussocky grass along the bottom edge: clumps of pointed blades, filled dark, the tips rimmed */
+static void sward_front(st_t *st, us_canvas *c, float A, float y0, float hgt, int ntip, float fillv, float rimv, int fill_ok,
+			uint32_t seed)
+{
+	enum { CH = 9 };
+	float bowd = 0.6f * (0.4f + st->rain_amt);
+	for (int c0 = 0; c0 < ntip; c0 += CH) {
+		int c1 = c0 + CH < ntip ? c0 + CH : ntip;
+		float pts[2 * 40], rim[2 * 24];
+		int n = 0, nr = 0;
+		for (int k = c0; k <= c1; k++) {
+			uint32_t h = hsh((uint32_t)k * 2654435761u + seed);
+			float u = (float)k / ntip, gx = u * A;
+			float clump = 0.5f + 0.5f * us_noise2(u * 14.0f, 7.7f + (seed & 15));
+			float notch = hgt * (0.1f + 0.35f * clump * hf(h + 9));
+			pts[2 * n] = gx, pts[2 * n + 1] = y0 - notch, n++;
+			rim[2 * nr] = gx, rim[2 * nr + 1] = y0 - notch, nr++;
+			if (k == c1)
+				break;
+			float um = (k + 0.25f + 0.5f * hf(h)) / ntip, tx = um * A;
+			float th = hgt * (0.3f + 1.1f * clump) * (0.55f + 0.6f * hf(h + 3));
+			float g = gust_at(st, tx);
+			float lean = sway_at(st, tx, 40.0f + hf(h + 1) * 9.0f) * 1.6f + 3.0f * st->rat + (hf(h + 4) - 0.5f) * 0.5f;
+			pts[2 * n] = tx + lean * th, pts[2 * n + 1] = y0 - th * (1.0f - bowd * fabsf(g)), n++;
+			rim[2 * nr] = pts[2 * n - 2], rim[2 * nr + 1] = pts[2 * n - 1], nr++;
+		}
+		for (int k = c1; k >= c0 && n < 40; k -= 2)
+			pts[2 * n] = (float)k / ntip * A, pts[2 * n + 1] = 1.01f, n++;
+		if (n < 40 && ((c1 - c0) & 1))
+			pts[2 * n] = (float)c0 / ntip * A, pts[2 * n + 1] = 1.01f, n++;
+		if (fill_ok)
+			fill_span(c, pts, n, fillv, US_MAT_LEAF);
+		hpoly(c, rim, nr, rimv * (0.85f + 0.3f * st->sh * sinf(c0 * 1.7f + st->mclock * 3.0f)), US_MAT_LEAF);
+	}
+}
+
 /* ---- landscape ---- */
 static float ridge_y(const st_t *st, float u) { return HZ - 0.06f - 0.05f * us_fbm2(u * 2.2f + st->so, 1.3f, 3); }
 static float ground_y(float z) { return HZ + (1.0f - HZ) * z; }
@@ -388,12 +607,15 @@ static float drift_at(const st_t *st, float u)
 	return us_lerp(st->drift[i], st->drift[i + 1], f - i);
 }
 
-/* the farm track: a pair of wheel ruts running from our feet to the horizon (x in normalized units) */
+/* the brook: it meanders from the horizon down to our feet (x in normalized units). track_w is the width of
+ * the low ground it runs through (the banks, reed beds and flowers keep to it); brook_hw its water's half-width */
 static float track_x(const st_t *st, float A, float z)
 {
-	return A * (us_lerp(st->track_u1, st->track_u0, z) + st->track_bend * sinf(US_PI * z) * (1.0f - 0.5f * z));
+	return A * (us_lerp(st->track_u1, st->track_u0, z) + st->track_bend * sinf(US_PI * z) * (1.0f - 0.5f * z) +
+		    0.035f * (0.3f + 0.7f * z) * sinf(z * 11.0f + st->so));
 }
 static float track_w(float z) { return 0.46f * z; }
+static float brook_hw(float z) { return 0.003f + 0.06f * z; }
 
 /* 4x4 Bayer matrix for dithered pixel clouds */
 static const uint8_t bayer4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
@@ -459,9 +681,7 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 	st->track_u0 = us_randr(r, 0.28f, 0.72f);
 	st->track_u1 = us_randr(r, 0.4f, 0.6f);
 	st->track_bend = us_randr(r, -0.12f, 0.12f);
-	st->fence_side = us_rand(r) < 0.5f ? -1.0f : 1.0f;
-	/* the farmhouse stands away from the track's vanishing point */
-	st->house_u = st->track_u1 + (us_rand(r) < 0.5f ? -1.0f : 1.0f) * us_randr(r, 0.12f, 0.3f);
+	st->bank_side = us_rand(r) < 0.5f ? -1.0f : 1.0f;
 	st->frog_side = us_rand(r) < 0.5f ? -1.0f : 1.0f;
 	st->crow_cool = 6.0f;
 	/* wildflowers in drifts: along the open verge of the track, round the near puddles, and a few patches;
@@ -477,9 +697,9 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 	for (int i = 0; i < MAX_FLW; i++) {
 		flw_t *f = &st->fw[i];
 		int grp = i % 10;
-		if (grp < 4) { /* the verge away from the fence */
+		if (grp < 4) { /* along the brook's banks, the side away from the willow */
 			f->z = 0.12f + 0.86f * sqrtf(us_rand(r));
-			f->u = (track_x(st, A, f->z) - st->fence_side * track_w(f->z) * us_randr(r, 0.62f, 0.9f)) / A;
+			f->u = (track_x(st, A, f->z) - st->bank_side * track_w(f->z) * us_randr(r, 0.3f, 0.7f)) / A;
 			f->kind = (uint8_t)(us_rand(r) < 0.6f ? 2 : us_rand(r) * 3.0f);
 		} else if (grp < 9) {
 			int k = (int)(us_rand(r) * 6.0f) % 6;
@@ -497,13 +717,13 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 		f->ph = us_rand(r) * US_TAU;
 		f->nod = f->nodv = 0;
 	}
-	/* stones: kicked to the edges of the track, and lying at the rims of the hollows */
+	/* stones: at the brook's edges, and lying at the rims of the hollows */
 	for (int i = 0; i < NSTONE; i++) {
 		if (i < 8) {
 			float z = 0.15f + 0.85f * us_rand(r);
 			float sd = us_rand(r) < 0.5f ? -1.0f : 1.0f;
 			st->stz[i] = z;
-			st->stu[i] = (track_x(st, A, z) + sd * track_w(z) * us_randr(r, 0.5f, 0.62f)) / A;
+			st->stu[i] = (track_x(st, A, z) + sd * (brook_hw(z) + 0.006f * z) * us_randr(r, 1.0f, 1.3f)) / A;
 		} else {
 			const pud_t *p = &st->pd[i % MAX_PUD];
 			st->stz[i] = us_clampf(p->z + 0.02f, 0.1f, 1.0f);
@@ -547,16 +767,11 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 		}
 		st->sn_x = 0.0f;
 		st->sn_d = us_rand(lr) < 0.5f ? -1.0f : 1.0f;
-		st->sn_e = 1.0f;
+		st->sn_e = st->sn_et = 1.0f;
 		st->bb.u = us_randr(lr, 0.3f, 0.7f);
 		st->bb.z = us_randr(lr, 0.5f, 0.7f);
 		st->bb.d = us_rand(lr) < 0.5f ? -1.0f : 1.0f;
 		st->bb.wait = 1.0f;
-	}
-	for (int i = 0; i < NSMOKE; i++) {
-		st->sx[i] = 0;
-		st->sy[i] = -1.0f;
-		st->sa[i] = 0;
 	}
 	for (int i = 0; i < MAX_BLADES; i++) {
 		st->bx[i] = us_rand(r);
@@ -722,13 +937,12 @@ static void draw_foxgloves(st_t *st, const us_ctx *ctx, us_canvas *c, float A, f
 		fox_t *f = &st->fx[k];
 		float x = f->u * A, by = ground_y(f->z);
 		float H = f->h * show;
-		/* a damped spring: the wind leans it, the kick knocks it over and it swings back */
-		float tgt = (0.06f + 0.5f * st->wind_s * (0.5f + gust)) * (0.7f + 0.3f * us_noise2(t * 0.3f, k * 2.1f));
-		f->nv += (150.0f * (tgt - f->nod) - 22.0f * f->nv) * dt; /* knocked over, it swings straight back */
-		if (ctx->a->kick_hit)
-			f->nod += (0.12f + 0.1f * ctx->a->kick) * (0.8f + 0.4f * f->h / 0.25f);
+		/* a damped spring: the wind leans it and the gust bows it right over, the ripple shivers it */
+		float tgt = (0.06f + 0.5f * st->wind_s * (0.5f + gust)) * (0.7f + 0.3f * us_noise2(t * 0.3f, k * 2.1f)) +
+			    2.2f * gust_at(st, x) * (0.8f + 0.4f * f->h / 0.25f);
+		f->nv += (60.0f * (tgt - f->nod) - 14.0f * f->nv) * dt;
 		f->nod += f->nv * dt;
-		float shv = 0.05f * st->shiv * sinf(t * 53.0f + k * 3.0f); /* the snare's burst of drops shakes it */
+		float shv = 0.03f * st->shiv * sinf(t * 9.0f + k * 3.0f);
 		/* stem */
 		float pts[2 * 13];
 		for (int i = 0; i <= 12; i++) {
@@ -778,7 +992,7 @@ static void draw_foxgloves(st_t *st, const us_ctx *ctx, us_canvas *c, float A, f
 			float mx = ax + dx * sz, my = ay + dy * sz;
 			uint8_t bm = pods ? US_MAT_STEM : US_MAT_BLOOM;
 			float bv = pods ? 0.38f : 0.5f + 0.2f * (1.0f - g);
-			/* the snare's burst of drops: water flicks off every bell mouth */
+			/* the ripple shakes water off the bell mouths */
 			if (st->shiv > 0.15f && !pods) {
 				float jx = mx + dx * sz * (0.3f + 0.5f * (1.0f - st->shiv)), jy = my + dy * sz * (0.3f + 0.9f * (1.0f - st->shiv));
 				us_point(c, jx, jy, crisp ? 0.002f : 0.0016f, us_sat(0.4f + 0.6f * st->shiv), US_MAT_WATER);
@@ -822,7 +1036,7 @@ static void draw_foxgloves(st_t *st, const us_ctx *ctx, us_canvas *c, float A, f
 			my = cyq;
 			us_point(c, us_lerp(ax, mx, 0.75f), us_lerp(ay, my, 0.75f), 0.0008f, bv * 0.8f, US_MAT_LIGHT);
 		}
-		/* hats: a raindrop on a bell lip catches the light */
+		/* shimmer: a raindrop on a bell lip catches the light */
 		if (!pods && st->fox_glint > 0.05f) {
 			int b = (st->fox_gb + k * 5) % (NB - 3);
 			if (b % 3 == 2)
@@ -839,14 +1053,16 @@ static void draw_foxgloves(st_t *st, const us_ctx *ctx, us_canvas *c, float A, f
 }
 
 /* the snail: glides across its stone with its horns out; the snare makes it pull them in (and stop), they
- * creep out again in a lull; its silver trail glints on the hats */
+ * creep out again in a lull; its silver trail glints with the shimmer */
 static void snail_step(st_t *st, const us_audio *a, float A, float dt, float rdt)
 {
 	float sx, sy, hw, hh;
 	slab_geom(st, A, &sx, &sy, &hw, &hh);
+	/* a snare makes it pull its horns in (smoothly); they creep out again */
 	if (a->snare_hit)
-		st->sn_e = fminf(st->sn_e, 0.05f + 0.4f * (1.0f - us_sat(a->snare)));
-	st->sn_e = us_approach(st->sn_e, 1.0f, 1.6f, dt);
+		st->sn_et = fminf(st->sn_et, 0.05f + 0.4f * (1.0f - us_sat(a->snare)));
+	st->sn_et = us_approach(st->sn_et, 1.0f, 1.6f, dt);
+	st->sn_e = us_approach(st->sn_e, st->sn_et, st->sn_et < st->sn_e ? 0.12f : 0.6f, dt);
 	float sp = 0.0045f * us_smooth(0.6f, 1.0f, st->sn_e) * (0.4f + 0.6f * us_sat(st->wet * 1.5f));
 	st->sn_x += st->sn_d * sp * dt;
 	if (st->sn_x > hw * 0.75f && st->sn_d > 0)
@@ -854,7 +1070,7 @@ static void snail_step(st_t *st, const us_audio *a, float A, float dt, float rdt
 	if (st->sn_x < -hw * 0.75f && st->sn_d < 0)
 		st->sn_d = 1.0f;
 	st->sn_ph += dt * sp * 900.0f;
-	st->sn_gl = a->hat_hit ? 1.0f : us_approach(st->sn_gl, 0.0f, 0.06f, rdt);
+	st->sn_gl = us_approach(st->sn_gl, us_sat((a->shimmer - 0.06f) * 1.2f), 0.12f, rdt);
 	(void)sy;
 	(void)hh;
 }
@@ -935,7 +1151,7 @@ static void draw_snail(st_t *st, us_canvas *c, float A, float t)
 static int bb_bad(const st_t *st, float A, float u, float z)
 {
 	float x = u * A, y = ground_y(z);
-	if (fabsf(x - track_x(st, A, z)) < track_w(z) * 0.75f)
+	if (fabsf(x - track_x(st, A, z)) < brook_hw(z) * 2.2f + 0.02f)
 		return 1;
 	for (int k = 0; k < st->npud; k++) {
 		float qx = (x - st->px[k]) / (st->prx[k] * 1.3f + 0.01f), qy = (y - st->py[k]) / (st->pry[k] * 1.6f + 0.006f);
@@ -953,9 +1169,10 @@ static void blackbird_step(st_t *st, const us_audio *a, float A, float dt)
 	bbird_t *b = &st->bb;
 	b->t += dt;
 	b->cool -= dt;
-	b->flick = us_approach(b->flick, 0.0f, 0.18f, dt);
+	b->ft = us_approach(b->ft, 0.0f, 0.25f, dt);
 	if (a->snare_hit && b->st != 3)
-		b->flick = 1.0f; /* the snare makes it jerk its tail up */
+		b->ft = 1.0f; /* the snare makes it cock its tail up */
+	b->flick = us_approach(b->flick, b->ft, b->ft > b->flick ? 0.06f : 0.2f, dt);
 	if (b->st != 3 && b->cool <= 0.0f && ((a->snare_hit && us_rand(r) < 0.22f) || (st->crow_fly > 0.0f && st->crow_fly < 0.05f))) {
 		/* off to another patch */
 		b->st = 3;
@@ -1181,6 +1398,118 @@ static void draw_mushrooms(st_t *st, const us_ctx *ctx, us_canvas *c, float A, f
 	}
 }
 
+/* the weeping willow on the brook's bank in the middle distance: a leaning trunk, a dome of leafy lobes and a
+ * curtain of strands falling from all through it to the grass. The strands lean and bow with the gust front, a
+ * slow wave runs down each one and the ripple flutters them. Bare whips in winter, snow along the dome. */
+static void willow(st_t *st, us_canvas *c, float A, float t, float dens, float snowy, int crisp)
+{
+	float wz = 0.3f, by = ground_y(wz);
+	float bx = track_x(st, A, wz) + st->bank_side * (brook_hw(wz) + 0.2f);
+	if (fabsf(bx - 0.5f * A) < 0.3f) /* keep it off the middle of the view */
+		bx = 0.5f * A + (bx >= 0.5f * A ? 0.3f : -0.3f);
+	bx = us_clampf(bx, 0.2f * A, 0.8f * A);
+	float S = 0.3f; /* overall height */
+	float lean = -st->bank_side * 0.05f; /* it leans out over the water */
+	float cx = bx + lean, cyt = by - S, R = S * 0.5f; /* dome top, half-width */
+	float leaf = 1.0f - us_smooth(0.3f, 0.7f, snowy);
+	float fillv = crisp ? 0.03f : 0.0f;
+	float rimb = crisp ? 0.36f : 0.2f;
+	uint8_t lm = US_MAT_LEAF;
+	/* the dome's underside where strands hang from: u in 0..1 across the crown */
+#define DOME_Y(u) (cyt + S * 0.22f + S * 0.2f * (2.0f * (u) - 1.0f) * (2.0f * (u) - 1.0f))
+	/* trunk */
+	{
+		float q[10] = {bx - 0.011f, by + 0.002f, bx + 0.011f, by + 0.002f, bx + 0.005f + lean * 0.7f, cyt + S * 0.35f,
+			       bx - 0.006f + lean * 0.7f, cyt + S * 0.35f, bx - 0.008f + lean * 0.2f, by - S * 0.25f};
+		fill_span(c, q, 5, crisp ? 0.16f : 0.0f, US_MAT_EARTH);
+		hl(c, bx + 0.011f, by, bx + 0.005f + lean * 0.7f, cyt + S * 0.35f, crisp ? 0.3f : 0.16f, US_MAT_STEM);
+	}
+	/* the curtain: strands fall from all over the dome, the outer ones arcing out before they drop, so the
+	 * tree reads as a bell of hanging leaves; the whole bell is filled dark (it hides the rain behind it) */
+	int nstr = (int)(50 + 40 * dens);
+	if (nstr > NWSTR)
+		nstr = NWSTR;
+	enum { NK = 9 };
+	static float SX[NWSTR][NK], SY[NWSTR][NK];
+	for (int sI = 0; sI < NWSTR; sI++)
+		st->wsy[sI] = -1.0f;
+	for (int sI = 0; sI < nstr; sI++) {
+		uint32_t h = hsh(sI * 104729u + 77u);
+		float u = (sI + 0.5f + 0.3f * (hf(h) - 0.5f)) / nstr, e = 2.0f * u - 1.0f;
+		float x0 = cx + e * R * 0.75f;
+		float y0 = cyt + S * 0.06f + S * 0.3f * e * e + S * 0.1f * hf(h + 6) - S * 0.06f * e * st->bank_side;
+		float hem = by - S * (0.01f + 0.3f * hf(h + 1) * hf(h + 7)) - S * (0.1f + 0.08f * us_noise2(e * 3.0f, 5.5f)) * e * e -
+			    S * 0.05f * (1.0f + e * st->bank_side);
+		float len = hem - y0;
+		float g = gust_at(st, x0);
+		float sway = 1.5f * g + us_noise2(x0 * 4.0f - st->gust_t * 0.5f, sI * 0.37f) * (0.01f + 0.06f * st->wind_s);
+		float out = e * R * 0.45f; /* the outer strands arc out before they fall */
+		for (int k = 0; k < NK; k++) {
+			float v = (float)k / (NK - 1);
+			float wave = (0.002f + 0.006f * st->wind_s) * sinf(v * 3.0f - st->mclock * 1.8f + x0 * 9.0f) +
+				     0.008f * st->ri * sinf(v * 6.0f - t * 5.0f + x0 * 23.0f);
+			SX[sI][k] = x0 + out * sinf(US_PI * 0.5f * fminf(1.0f, v * 2.0f)) + sway * len * 0.6f * v * sqrtf(v) + wave * v;
+			SY[sI][k] = y0 + len * v * (1.0f - 0.1f * fabsf(sway) * v);
+		}
+		st->wsx[sI] = SX[sI][NK - 1], st->wsy[sI] = SY[sI][NK - 1];
+	}
+	if (nstr >= 2 && leaf > 0.2f) {
+		/* the bell's silhouette: the dome's top, down the outer right strand, along the hem, up the outer left */
+		float pts[2 * 48];
+		int n = 0;
+		for (int k = 0; k <= 12; k++) {
+			float e = -1.0f + 2.0f * k / 12.0f;
+			pts[2 * n] = cx + e * R * 0.78f + gust_at(st, cx) * S * 0.05f, pts[2 * n + 1] = cyt + S * 0.3f * e * e - S * 0.06f * e * st->bank_side, n++;
+		}
+		for (int k = 1; k < NK; k++)
+			pts[2 * n] = SX[nstr - 1][k], pts[2 * n + 1] = SY[nstr - 1][k], n++;
+		for (int q = 1; q < 12; q++) {
+			int sI = nstr - 1 - q * (nstr - 1) / 12;
+			pts[2 * n] = SX[sI][NK - 1], pts[2 * n + 1] = SY[sI][NK - 1] - 0.004f, n++;
+		}
+		for (int k = NK - 1; k >= 1 && n < 48; k--)
+			pts[2 * n] = SX[0][k], pts[2 * n + 1] = SY[0][k], n++;
+		fill_span(c, pts, n, fillv, lm);
+	}
+	for (int sI = 0; sI < nstr; sI++) {
+		uint32_t h = hsh(sI * 104729u + 77u);
+		float edge = fabsf(2.0f * sI / (nstr - 1.0f) - 1.0f);
+		float rv = rimb * (0.15f + 0.45f * hf(h + 2) * hf(h + 2) + 0.4f * edge * edge) * (0.85f + 0.4f * st->sh * sinf(sI * 1.9f + st->mclock * 3.5f));
+		float pl[2 * NK];
+		for (int k = 0; k < NK; k++)
+			pl[2 * k] = SX[sI][k], pl[2 * k + 1] = SY[sI][k];
+		if (!crisp || sI % 3 == 0) /* (a pixel canvas fills in fast: only a few strands drawn) */
+			hpoly(c, pl, NK, leaf > 0.2f ? rv : rv * 0.8f, leaf > 0.2f ? lm : US_MAT_STEM);
+		if (!crisp && leaf > 0.2f) /* a few slim leaves angled down off the strand */
+			for (int k = 3; k < NK; k += 2) {
+				float sd = (k & 2) ? 1.0f : -1.0f, ll = 0.005f;
+				hl(c, pl[2 * k], pl[2 * k + 1], pl[2 * k] + sd * ll * 0.45f, pl[2 * k + 1] + ll, rv * 0.6f, lm);
+			}
+	}
+	/* the dome: small overlapping leafy lobes, their upper edges scalloped and lit (snow-capped in winter) */
+	int nl = (int)(40 + 16 * dens);
+	for (int k = 0; k < nl; k++) {
+		uint32_t h = hsh(k * 2654435761u + 9u);
+		float u = hf(h), v = hf(h + 1);
+		float r = S * (0.04f + 0.035f * hf(h + 2)) * (0.4f + 0.6f * leaf);
+		float e = (2.0f * u - 1.0f) * (1.0f - 0.25f * v);
+		float lx = cx + e * R * 0.78f;
+		float ly = cyt + r * 0.6f + S * 0.3f * e * e + S * 0.12f * v - S * 0.06f * e * st->bank_side;
+		lx += 0.5f * gust_at(st, lx) * r * 2.0f;
+		if (leaf > 0.2f)
+			fill_disc(c, lx, ly, r, fillv, lm);
+		enum { NSC = 7 };
+		float pl[2 * NSC];
+		for (int j = 0; j < NSC; j++) {
+			float an = US_PI * (1.2f + 0.6f * j / (NSC - 1));
+			float rk = r * (1.0f + ((j & 1) ? 0.08f : -0.03f));
+			pl[2 * j] = lx + cosf(an) * rk, pl[2 * j + 1] = ly + sinf(an) * rk;
+		}
+		hpoly(c, pl, NSC, snowy > 0.3f ? 0.5f * snowy + 0.2f : rimb * (0.35f + 0.5f * hf(h + 3)), snowy > 0.3f ? US_MAT_SNOW : lm);
+	}
+#undef DOME_Y
+}
+
 static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 {
 	st_t *st = sp;
@@ -1194,22 +1523,26 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	if (!st->inited)
 		init_scene(st, ctx);
 
-	/* ---- musical envelopes: each part of the music has its own place in the field ----
-	 * kick -> a gust that throws the rain sideways + a heavy drop in the near puddle; beat -> the crow;
-	 * hats (bands 24..29) -> crowns of spray off the fence posts; mid bands -> notes ringing in the puddles;
-	 * low mids -> the frog's throat; sub -> the distant mist; swell -> lamplight + mist; centroid -> the cloud
-	 * light; width -> the slant; air -> drops glinting on the wire and the spider web. */
+	/* ---- the music as weather: the flow signals carry it (see the header) ----
+	 * gust -> the rain slants harder, streaks lengthen, every plant bows in a rolling front; ripple -> the
+	 * grass, reeds and willow shiver; shimmer -> the drizzle and every wet surface glints. Mid bands -> notes
+	 * ringing in the puddles; hat bands 24..29 -> spray off the reed heads; low mids -> the frog's throat;
+	 * sub -> the distant mist; swell -> the break in the clouds; centroid -> the cloud light; width -> the
+	 * slant. The hits only spawn (a sheet of rain, a heavy drop, crowns of spray, a startled creature). */
 	float rdt = ctx->real_dt;
 	int kick_hit = a->kick_hit, snare_hit = a->snare_hit, hat_hit = a->hat_hit;
 	st->kprev = a->kick;
-	/* the kick's gust: rain driven hard for a moment (snaps up, falls back over ~0.25 s) */
-	st->kfast = kick_hit ? 1.0f : us_approach(st->kfast, 0.0f, 0.12f, rdt);
+	st->gu = us_sat((a->gust - 0.06f) * 1.06f);
+	st->ri = us_sat((a->ripple - 0.06f) * 1.06f);
+	st->sh = us_sat((a->shimmer - 0.06f) * 1.06f);
+	st->bow = 0.17f * st->gu * (0.35f + 0.65f * a->gust_dir);
+	st->rat = 0.045f * st->ri * sinf(t * 7.0f) * (0.6f + 0.4f * sinf(t * 2.3f + 1.0f));
+	st->mclock = (float)fmod(a->drift, 10000.0);
+	/* the gust drives the rain hard: longer, brighter near streaks while it blows */
+	st->kfast = st->gu;
 	st->lvl_s = us_approach(st->lvl_s, a->level, 0.35f, rdt);
-	st->shiv = snare_hit ? us_sat(0.6f + 0.4f * a->snare) : us_approach(st->shiv, 0.0f, 0.055f, rdt);
-	st->kg = us_approach(st->kg, 0.0f, 0.4f, rdt);
-	if (kick_hit)
-		st->kg = us_sat(st->kg + 0.5f + 0.5f * a->kick);
-	st->kgs = us_approach(st->kgs, st->kg, 0.07f, rdt); /* the gust rises in ~0.1 s, dies over ~0.5 s */
+	st->shiv = st->ri; /* the ripple: grass and bells shiver */
+	st->kgs = st->gu;
 	st->swell_s = us_approach(st->swell_s, a->swell, 1.5f, rdt);
 	st->cent_s = us_approach(st->cent_s, a->centroid, 1.2f, rdt);
 	st->width_s = us_approach(st->width_s, a->width, 1.0f, rdt);
@@ -1232,12 +1565,12 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* ---- drivers ---- */
 	st->snowfrac = us_approach(st->snowfrac, us_smooth(0.35f, 0.65f, winter), 4.0f, dt);
 	st->freeze = us_approach(st->freeze, us_smooth(0.6f, 0.9f, winter), 8.0f, dt);
-	float wind_t = us_sat(0.25f * w->wind + 0.8f * a->high + 0.35f * a->air + 0.15f * autumn);
+	float wind_t = us_sat(0.25f * w->wind + 0.5f * (a->flow - 0.06f) + 0.3f * st->sh + 0.2f * a->high + 0.15f * autumn);
 	st->wind_s = us_approach(st->wind_s, wind_t, 1.2f, dt);
 	st->gust_t += dt * (0.2f + 0.8f * st->wind_s);
 	float gust = 0.5f + 0.5f * us_noise2(st->gust_t * 0.7f, st->so);
-	float slant = 0.04f + 0.6f * st->wind_s * (0.55f + 0.8f * gust) + 0.3f * st->width_s + 0.45f * st->kgs;
-	st->heavy = us_approach(st->heavy, us_sat(0.7f * a->bass + 0.5f * a->kick), 0.3f, ctx->real_dt);
+	float slant = 0.04f + 0.6f * st->wind_s * (0.55f + 0.8f * gust) + 0.3f * st->width_s + 0.45f * st->kgs * (0.65f + 0.35f * a->gust_dir);
+	st->heavy = us_approach(st->heavy, us_sat(0.7f * a->bass + 0.5f * st->gu), 0.3f, ctx->real_dt);
 	float target = us_sat(0.06f + 0.85f * a->level + 0.25f * a->swell);
 	st->rain_amt = us_approach(st->rain_amt, target, target > st->rain_amt ? 0.8f : 3.0f, dt);
 	st->cloud_t += dt * (0.02f + 0.06f * st->wind_s);
@@ -1279,21 +1612,23 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	}
 	/* the snare: crowns of spray jump up all across the meadow at once */
 	if (snare_hit && st->freeze < 0.5f) {
-		int n = (int)((18.0f + 44.0f * dens) * (0.6f + 0.4f * a->snare));
+		int n = (int)((10.0f + 26.0f * dens) * (0.6f + 0.4f * a->snare));
 		for (int i = 0; i < n && st->ncw < MAX_CROWN; i++) {
 			crown_t *k = &st->cw[st->ncw++];
 			k->z = 0.12f + 0.88f * sqrtf(us_rand(r));
 			k->u = us_rand(r);
 			k->age = 0;
-			k->life = us_randr(r, 0.28f, 0.4f);
+			k->life = us_randr(r, 0.45f, 0.7f);
 			k->size = us_randr(r, 0.7f, 1.3f) * (0.75f + 0.25f * a->snare);
 			if (liquid > 0.5f)
 				splash(st, k->u, ground_y(k->z), k->z, 0.0f, 2);
 		}
 	}
-	/* hats: the drizzle catches the light, a scatter of bright droplets for an instant */
-	if (hat_hit) {
-		int n = (int)((25.0f + 75.0f * dens) * (0.6f + 0.4f * a->hat));
+	/* shimmer: the drizzle catches the light, droplets glinting in and out (a hat adds a few at once) */
+	st->glint_acc += rdt * (60.0f + 200.0f * dens) * st->sh * st->sh + (hat_hit ? 4.0f + 8.0f * dens : 0.0f);
+	if (st->glint_acc >= 1.0f) {
+		int n = (int)st->glint_acc;
+		st->glint_acc -= n;
 		for (int i = 0; i < n && st->ngl < MAX_GLINT; i++) {
 			glint_t *g = &st->gl[st->ngl++];
 			g->z = 0.15f + 0.85f * us_rand(r);
@@ -1324,6 +1659,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			}
 	}
 
+	/* ---- a break in the clouds: it opens as the music swells, wandering slowly along the sky ---- */
+	float brk_x = A * (0.5f + 0.32f * us_noise2(t * 0.012f, st->so + 21.0f)), brk_y = 0.62f;
+	float brk_v = us_smooth(0.15f, 0.75f, st->swell_s) * (0.7f + 0.3f * w->daylight) * (1.0f - 0.6f * st->snowfrac);
 	/* ---- clouds: a slow low-res field over the sky ---- */
 	{
 		float cov = 0.3f + 0.7f * st->rain_amt;
@@ -1334,7 +1672,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			for (int i = 0; i < CFW; i++) {
 				float u = (i + 0.5f) / CFW;
 				float n = us_fbm3(u * 3.0f * A - st->cloud_t * 2.0f, y * 2.4f, st->cloud_t * 0.5f + st->so, 4);
-				st->cloud[j * CFW + i] = us_smooth(-0.2f + 0.3f * (1 - cov), 0.6f, n) * vf + mist * (0.8f + 0.2f * n);
+				float bdx = u * A - brk_x, bdy = y - brk_y;
+				float brk = brk_v * expf(-(bdx * bdx * 9.0f + bdy * bdy * 30.0f)) * (0.75f + 0.25f * n);
+				st->cloud[j * CFW + i] = us_smooth(-0.2f + 0.3f * (1 - cov), 0.6f, n) * vf + mist * (0.8f + 0.2f * n) + 0.9f * brk;
 			}
 		}
 		/* bright music lifts the light in the clouds */
@@ -1532,8 +1872,9 @@ if (ctx->crisp)
 			float x = st->tu[i] * A, y = ground_y(z);
 			float hv = st->tu[(i * 7 + 3) % MAX_TUFT]; /* a second per-tuft random */
 			float h = (0.003f + 0.03f * z * z * green) * (0.55f + 0.7f * hv);
-			float sw = (0.2f + st->wind_s + 0.8f * st->kgs) * h * 0.7f * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, i * 0.3f));
-			sw += 0.7f * h * st->shiv * sinf(t * 47.0f + i * 2.1f); /* lashed by the snare's burst */
+			float sw = (0.2f + st->wind_s) * h * 0.7f * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, i * 0.3f)) +
+				   4.0f * h * gust_at(st, x);
+			sw += 0.5f * h * st->shiv * sinf(t * 8.0f + i * 2.1f); /* the ripple shivers through it */
 			float v = ctx->crisp ? 0.28f + 0.06f * z : 0.14f + 0.2f * z; /* pixel: one step above the meadow tones */
 			float bend = (hv - 0.5f) * h * 0.5f;
 			hl(c, x, y, x + sw + bend, y - h, v, gm);
@@ -1544,10 +1885,10 @@ if (ctx->crisp)
 		}
 	}
 
-	/* ---- a hedgerow across the meadow in the middle distance, gapped where the track goes through ---- */
+	/* ---- a lush hedgerow across the meadow in the middle distance, gapped where the brook runs through ---- */
 	{
 		const float zh = 0.14f;
-		float gx = track_x(st, A, zh), gw = track_w(zh) * 0.75f;
+		float gx = track_x(st, A, zh), gw = brook_hw(zh) * 1.6f + 0.004f;
 		float r0 = 0.0045f + 0.03f * zh;
 		uint8_t hm = snowy > 0.5f ? US_MAT_STEM : US_MAT_LEAF;
 		for (float x = -0.01f; x < A + 0.01f; x += r0 * 1.15f) {
@@ -1567,87 +1908,104 @@ if (ctx->crisp)
 					dark_disc(c, x, y - hr * 0.35f, hr, 8, US_MAT_BG);
 				us_disc(c, x - hr * 0.25f, y - hr * 0.8f, hr * 0.45f, snowy > 0.5f ? 0.45f : 0.13f, hm);
 			} else {
-				ellipse(c, x, y, rr, rr * 0.8f, US_PI * 0.95f, US_TAU + 0.15f, 0.3f, hm);
-				ellipse(c, x - rr * 0.2f, y - rr * 0.25f, rr * 0.5f, rr * 0.4f, US_PI, US_TAU, 0.2f, hm);
+				/* a dark leafy mass that hides what is behind it, the crown scalloped and lit; it bows in the gust */
+				float lx = x + gust_at(st, x) * rr * 2.0f;
+				fill_disc(c, lx, y - rr * 0.1f, rr * 1.05f, 0.0f, hm);
+				ellipse(c, lx, y - rr * 0.1f, rr * 1.05f, rr * 0.95f, US_PI * 1.05f, US_TAU - 0.05f,
+					0.26f * (0.85f + 0.3f * st->sh * sinf(x * 40.0f + st->mclock * 3.0f)), hm);
+				ellipse(c, lx - rr * 0.25f, y - rr * 0.45f, rr * 0.45f, rr * 0.35f, US_PI, US_TAU, 0.16f, hm);
 				if (snowy > 0.2f)
 					ellipse(c, x, y - rr * 0.1f, rr * 0.85f, rr * 0.6f, US_PI * 1.15f, US_PI * 1.85f, 0.6f * snowy, US_MAT_SNOW);
 			}
 			/* now and then a hedgerow tree stands up out of it */
 			if (n2 > 0.42f && !ctx->crisp) {
 				float th = rr * 5.0f;
-				hl(c, x, y, x, y - th * 0.6f, 0.3f, US_MAT_STEM);
+				float tx = x + gust_at(st, x) * th * 0.3f;
+				hl(c, x, y, tx, y - th * 0.6f, 0.3f, US_MAT_STEM);
 				float pts[2 * 17];
 				for (int k = 0; k <= 16; k++) {
 					float aa = US_TAU * k / 16;
 					float q = th * 0.42f * (1.0f + 0.1f * sinf(aa * 5.0f + x * 50.0f));
-					pts[2 * k] = x + cosf(aa) * q;
+					pts[2 * k] = tx + cosf(aa) * q;
 					pts[2 * k + 1] = y - th * 0.75f + sinf(aa) * q * 0.85f;
 				}
+				fill_span(c, pts, 16, 0.0f, hm);
 				hpoly(c, pts, 17, 0.28f, hm);
 			}
 		}
 	}
 
-	/* ---- the farm track: two wheel ruts holding rainwater, grass down the middle ---- */
+	/* ---- the brook: it meanders down to our feet holding the pale sky, running faster the harder it rains,
+	 * between low mossy banks ---- */
 	{
-		const int NZ = 48;
-		float wet_r = us_sat(st->wet * 1.3f - 0.2f) * (1.0f - snowy);
-		/* rainwater running down the ruts toward us: faster and brighter the harder it rains */
-		st->riv_t += dt * (0.025f + 0.11f * st->rain_amt * liquid);
-		float riv_v = wet_r * (1.0f - st->freeze) * (0.45f + 0.55f * st->rain_amt);
-		for (int sd = -1; sd <= 1; sd += 2) {
-			float pts[2 * 49];
-			for (int i = 0; i <= NZ; i++) {
-				float z = 1.03f * i / NZ;
-				pts[2 * i] = track_x(st, A, z) + sd * 0.32f * track_w(z);
-				pts[2 * i + 1] = ground_y(z);
-			}
-			for (int k = 0; riv_v > 0.08f && k < 10; k++) {
-				float ph = k * 0.618034f + (sd > 0 ? 0.31f : 0.0f) + st->riv_t * (0.8f + 0.05f * k);
-				ph -= floorf(ph);
-				float z = 0.1f + 0.95f * ph * ph, z2 = z - 0.02f - 0.03f * z;
-				float x0 = track_x(st, A, z) + sd * 0.32f * track_w(z), y0 = ground_y(z);
-				float x1 = track_x(st, A, z2) + sd * 0.32f * track_w(z2), y1 = ground_y(z2);
-				float v = (0.35f + 0.5f * z) * riv_v * sinf(US_PI * ph);
-				if (ctx->crisp)
-					us_put(c, (int)(x0 * c->s), (int)(y0 * c->s), v > 0.25f ? 0.75f : 0.5f, US_MAT_WATER);
-				else
-					hl(c, x1, y1, x0, y0, v, US_MAT_WATER);
-			}
-			if (ctx->crisp) {
-				for (int i = 0; i < NZ; i++) {
-					float z = 1.03f * (i + 0.5f) / NZ;
-					int wv = wet_r > 0.3f && z > 0.12f;
-					us_line(c, pts[2 * i], pts[2 * i + 1], pts[2 * i + 2], pts[2 * i + 3], 0.0011f + 0.004f * z,
-						wv ? 0.36f : (snowy > 0.5f ? 0.4f : 0.3f), wv ? US_MAT_WATER : (snowy > 0.5f ? US_MAT_STEM : US_MAT_EARTH));
-				}
-			} else {
-				/* the rut's two lips, then the sky caught in its water */
-				for (int e = -1; e <= 1; e += 2) {
-					float q[2 * 49];
-					for (int i = 0; i <= NZ; i++) {
-						float z = 1.03f * i / NZ;
-						q[2 * i] = pts[2 * i] + e * 0.035f * track_w(z);
-						q[2 * i + 1] = pts[2 * i + 1];
-					}
-					hpoly(c, q, NZ + 1, 0.2f + 0.08f * snowy, snowy > 0.5f ? US_MAT_WATER : US_MAT_EARTH);
-				}
-				for (int i = 0; i < NZ; i++) {
-					float z = 1.03f * (i + 0.5f) / NZ;
-					if (z < 0.08f)
+		enum { NZ = 40, SEG = 5 };
+		float wet_r = us_sat(st->wet * 1.3f - 0.1f) * (1.0f - snowy);
+		st->riv_t += dt * (0.025f + 0.11f * st->rain_amt * liquid + 0.04f * st->lvl_s);
+		float riv_v = (1.0f - st->freeze) * (0.45f + 0.55f * st->rain_amt);
+		float bl[2 * (NZ + 1)], br[2 * (NZ + 1)];
+		for (int i = 0; i <= NZ; i++) {
+			float z = 1.03f * i / NZ, cx = track_x(st, A, z), hw = brook_hw(z) * (0.85f + 0.15f * wet_r);
+			bl[2 * i] = cx - hw, br[2 * i] = cx + hw;
+			bl[2 * i + 1] = br[2 * i + 1] = ground_y(z);
+		}
+		float sky = (0.08f + 0.08f * w->daylight + 0.06f * st->lvl_s + 0.04f * st->cent_s) * (1.0f - st->freeze * 0.3f);
+		for (int s0 = 0; s0 < NZ; s0 += SEG) {
+			int s1 = s0 + SEG < NZ ? s0 + SEG : NZ;
+			float q[2 * 2 * (SEG + 1)];
+			int n = 0;
+			for (int i = s0; i <= s1; i++)
+				q[2 * n] = bl[2 * i], q[2 * n + 1] = bl[2 * i + 1], n++;
+			for (int i = s1; i >= s0; i--)
+				q[2 * n] = br[2 * i], q[2 * n + 1] = br[2 * i + 1], n++;
+			float zm = 1.03f * (s0 + s1) * 0.5f / NZ;
+			float wv = st->freeze > 0.5f ? (ctx->crisp ? 0.62f : 0.3f) : (ctx->crisp ? 0.2f : sky * (0.9f - 0.5f * zm));
+			fill_span(c, q, n, wv, st->freeze > 0.5f ? US_MAT_SNOW : US_MAT_WATER);
+		}
+		/* the banks: a lit lip on each side, mossy tufts along them */
+		uint8_t lm = snowy > 0.5f ? US_MAT_SNOW : US_MAT_LEAF;
+		if (ctx->crisp) {
+			us_polyline(c, bl, NZ + 1, 0.001f, 0.32f, lm);
+			us_polyline(c, br, NZ + 1, 0.001f, 0.32f, lm);
+		} else {
+			for (int i = 2; i < NZ; i += 2) {
+				float z = 1.03f * i / NZ, mh = 0.002f + 0.012f * z;
+				for (int sd = 0; sd < 2; sd++) {
+					float x = sd ? br[2 * i] : bl[2 * i], y = bl[2 * i + 1];
+					float g = gust_at(st, x) * mh * 3.0f;
+					float hq = sinf(i * 7.31f + sd * 3.1f) * 43758.5f;
+					hq -= floorf(hq);
+					if (hq < 0.5f)
 						continue;
-					float h1 = sinf(i * 12.9898f + sd * 31.7f) * 43758.5f;
-					h1 -= floorf(h1);
-					if (h1 > wet_r * 1.2f)
-						continue;
-					float trem = 0.6f + 0.4f * sinf(t * (2.0f + 3.0f * st->rain_amt) + h1 * 20.0f);
-					float v = (0.22f + 0.4f * z) * trem * wet_r * (1.0f - 0.5f * st->freeze);
-					float f0 = 0.15f + 0.3f * h1, f1 = f0 + 0.35f + 0.2f * h1;
-					hl(c, us_lerp(pts[2 * i], pts[2 * i + 2], f0), us_lerp(pts[2 * i + 1], pts[2 * i + 3], f0),
-					   us_lerp(pts[2 * i], pts[2 * i + 2], f1), us_lerp(pts[2 * i + 1], pts[2 * i + 3], f1), v, US_MAT_WATER);
+					hl(c, x, y, x + g + (sd ? 0.3f : -0.3f) * mh, y - mh * (0.6f + hq), 0.16f + 0.1f * z, lm);
 				}
 			}
 		}
+		/* water running toward us: bright slips sliding down the current */
+		for (int k = 0; riv_v > 0.08f && k < 24; k++) {
+			float ph = k * 0.618034f + st->riv_t * (0.8f + 0.05f * k);
+			ph -= floorf(ph);
+			float z = 0.08f + 0.95f * ph * ph, z2 = z - 0.02f - 0.03f * z;
+			float off = ((k % 3) - 1) * 0.45f + 0.15f * sinf(k * 2.3f);
+			float x0 = track_x(st, A, z) + off * brook_hw(z), y0 = ground_y(z);
+			float x1 = track_x(st, A, z2) + off * brook_hw(z2), y1 = ground_y(z2);
+			float v = (0.35f + 0.5f * z) * riv_v * sinf(US_PI * ph);
+			if (ctx->crisp)
+				us_put(c, (int)(x0 * c->s), (int)(y0 * c->s), v > 0.25f ? 0.75f : 0.5f, US_MAT_WATER);
+			else
+				hl(c, x1, y1, x0, y0, v, US_MAT_WATER);
+		}
+		/* the sky caught on its surface: trembling strokes across the current */
+		if (!ctx->crisp && st->freeze < 0.5f)
+			for (int i = 2; i < 2 * NZ; i += 2) {
+				float z = 1.03f * (i * 0.5f + 0.25f) / NZ;
+				float h1 = sinf(i * 12.9898f) * 43758.5f;
+				h1 -= floorf(h1);
+				float trem = 0.6f + 0.4f * sinf(t * (2.0f + 3.0f * st->rain_amt) + h1 * 20.0f);
+				/* short glints lying along the current (never across it) */
+				float off = (h1 - 0.5f) * 1.3f, z2 = z - 0.012f - 0.02f * z * trem;
+				float x0 = track_x(st, A, z) + off * brook_hw(z), x1 = track_x(st, A, z2) + off * brook_hw(z2);
+				hl(c, x0, ground_y(z), x1, ground_y(z2), (0.08f + 0.22f * z) * trem * (0.7f + 0.6f * st->lvl_s), US_MAT_WATER);
+			}
 	}
 
 	/* ---- treeline along the horizon (snow-laden in winter) ---- */
@@ -1699,76 +2057,8 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		}
 	}
 
-	/* ---- the farmhouse on the horizon: a lit window, smoke leaning with the wind ---- */
-	{
-		float hx = st->house_u * A, base = HZ + 0.003f;
-		float hw = 0.034f, wh = 0.02f, rh = 0.019f;
-		/* the lamps burn brighter as the music swells, even by day */
-		float lit = us_sat(1.05f - 0.75f * w->daylight + 0.55f * st->swell_s) * (0.85f + 0.15f * us_noise2(t * 1.3f, 7.7f));
-		float gable = lit * us_smooth(0.35f, 0.7f, st->swell_s); /* someone goes upstairs */
-		if (ctx->crisp) {
-			us_tri(c, hx - hw, base, hx + hw, base, hx + hw, base - wh, 0.16f, US_MAT_EARTH);
-			us_tri(c, hx - hw, base, hx + hw, base - wh, hx - hw, base - wh, 0.16f, US_MAT_EARTH);
-			us_tri(c, hx - hw * 1.15f, base - wh, hx + hw * 1.15f, base - wh, hx, base - wh - rh, 0.26f,
-			       snowy > 0.5f ? US_MAT_SNOW : US_MAT_EARTH);
-			us_disc(c, hx - hw * 0.45f, base - wh * 0.5f, 0.0035f, 0.6f + 0.4f * lit, US_MAT_LIGHT);
-			us_disc(c, hx + hw * 0.4f, base - wh * 0.5f, 0.0035f, 0.45f + 0.4f * lit, US_MAT_LIGHT);
-			if (gable > 0.2f)
-				us_put(c, (int)(hx * c->s), (int)((base - wh - rh * 0.4f) * c->s), 0.5f + 0.5f * gable, US_MAT_LIGHT);
-		} else {
-			float pts[] = {hx - hw, base, hx - hw, base - wh, hx - hw * 1.18f, base - wh + 0.002f, hx, base - wh - rh,
-				       hx + hw * 1.18f, base - wh + 0.002f, hx + hw, base - wh, hx + hw, base};
-			hpoly(c, pts, 7, 0.36f, US_MAT_EARTH);
-			hl(c, hx - hw, base - wh, hx + hw, base - wh, 0.2f, US_MAT_EARTH);
-			hl(c, hx - 0.004f, base, hx - 0.004f, base - wh * 0.6f, 0.3f, US_MAT_EARTH);
-			hl(c, hx + 0.004f, base, hx + 0.004f, base - wh * 0.6f, 0.3f, US_MAT_EARTH);
-			hl(c, hx - 0.004f, base - wh * 0.6f, hx + 0.004f, base - wh * 0.6f, 0.3f, US_MAT_EARTH);
-			if (snowy > 0.3f) {
-				hl(c, hx - hw * 1.1f, base - wh + 0.0012f, hx, base - wh - rh + 0.0012f, 0.7f * snowy, US_MAT_SNOW);
-				hl(c, hx, base - wh - rh + 0.0012f, hx + hw * 1.1f, base - wh + 0.0012f, 0.7f * snowy, US_MAT_SNOW);
-			}
-			/* two windows, warm; the glow is the ink bloom's */
-			for (int k = 0; k < 2; k++) {
-				float wx = hx + (k ? 0.4f : -0.45f) * hw, wy = base - wh * 0.5f;
-				float wv = (k ? 0.7f : 0.95f) * lit;
-				us_tri(c, wx - 0.004f, wy - 0.0045f, wx + 0.004f, wy - 0.0045f, wx + 0.004f, wy + 0.0045f, wv, US_MAT_LIGHT);
-				us_tri(c, wx - 0.004f, wy - 0.0045f, wx + 0.004f, wy + 0.0045f, wx - 0.004f, wy + 0.0045f, wv, US_MAT_LIGHT);
-				hl(c, wx, wy - 0.0045f, wx, wy + 0.0045f, wv * 0.4f, US_MAT_EARTH); /* glazing bar */
-			}
-			if (gable > 0.02f) { /* a small window in the gable */
-				float gy = base - wh - rh * 0.38f;
-				us_tri(c, hx - 0.0028f, gy - 0.003f, hx + 0.0028f, gy - 0.003f, hx + 0.0028f, gy + 0.003f, gable, US_MAT_LIGHT);
-				us_tri(c, hx - 0.0028f, gy - 0.003f, hx + 0.0028f, gy + 0.003f, hx - 0.0028f, gy + 0.003f, gable, US_MAT_LIGHT);
-			}
-		}
-		/* chimney + smoke: puffs rise, swell and lean downwind */
-		float chx = hx + hw * 0.55f, chy = base - wh - rh * 0.45f;
-		hl(c, chx, chy, chx, chy - 0.006f, 0.36f, US_MAT_EARTH);
-		hl(c, chx + 0.003f, chy - 0.002f, chx + 0.003f, chy - 0.006f, 0.36f, US_MAT_EARTH);
-		st->smoke_t += dt * (0.5f + st->wind_s);
-		/* smoke: three curling wisps from the chimney, swelling and leaning downwind as they rise */
-		float smv = 0.6f + 0.4f * (1.0f - w->daylight) + 0.35f * st->swell_s; /* the fire is stoked */
-		for (int k = 0; k < 3; k++) {
-			float pts[2 * NSMOKE];
-			for (int i = 0; i < NSMOKE; i++) {
-				float age = (float)i / (NSMOKE - 1);
-				float rise = 0.12f * age * (1.0f - 0.35f * st->wind_s);
-				float spread = 0.004f + 0.02f * age;
-				float curl = us_noise2(age * 3.0f - st->smoke_t * 0.35f, k * 4.1f + st->so);
-				pts[2 * i] = chx + 0.0015f + (0.02f + 0.22f * st->wind_s) * age * age + spread * curl;
-				pts[2 * i + 1] = chy - 0.007f - rise + 0.3f * spread * us_noise2(k * 2.3f, age * 3.0f - st->smoke_t * 0.3f);
-			}
-			if (ctx->crisp) {
-				for (int i = 2; i < NSMOKE - 6; i += 3)
-					us_put(c, (int)(pts[2 * i] * c->s), (int)(pts[2 * i + 1] * c->s), 0.3f, US_MAT_SNOW);
-			} else
-				for (int i = 0; i + 1 < NSMOKE; i++) {
-					float age = (float)i / (NSMOKE - 1);
-					float sv = 0.26f * smv * us_smooth(0.0f, 0.1f, age) * (1.0f - age) * (k == 1 ? 1.0f : 0.6f);
-					hl(c, pts[2 * i], pts[2 * i + 1], pts[2 * i + 2], pts[2 * i + 3], sv, US_MAT_SNOW);
-				}
-		}
-	}
+	/* ---- the weeping willow leaning over the brook ---- */
+	willow(st, c, A, t, dens, snowy, ctx->crisp);
 
 	/* ---- puddles: hollows that fill with the wet; frozen in deep winter ---- */
 	{
@@ -1843,10 +2133,10 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 				float v = (0.16f + 0.2f * (1.0f - fabsf(fy))) * (1.0f + 0.8f * st->freeze);
 				hl(c, x + off - len, yy, x + off + len, yy, v, US_MAT_WATER);
 			}
-			/* the farmhouse's lit windows caught in the water: a broken warm column under the house */
+			/* the break in the clouds caught in the water: a broken pale column under it */
 			{
-				float hx = st->house_u * A;
-				float lit = us_sat(1.05f - 0.75f * w->daylight + 0.55f * st->swell_s);
+				float hx = brk_x;
+				float lit = brk_v;
 				if (fabsf(hx - x) < rx * 0.8f && lit > 0.1f) {
 					float hw = rx * sqrtf(us_sat(1.0f - ((hx - x) / rx) * ((hx - x) / rx)));
 					(void)hw;
@@ -1874,11 +2164,48 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		}
 	}
 
-	/* ---- stones at the track's edges and the rims of the hollows; wet tops catch the light ---- */
+	/* ---- tussocks and rush clumps all across the meadow, bigger toward us ---- */
+	if (snowy < 0.7f) {
+		int ntc = (int)(18 + 40 * dens);
+		for (int k = 0; k < ntc; k++) {
+			uint32_t h = hsh(k * 0x9e3779b9u + 4242u);
+			float z = 0.1f + 0.85f * sqrtf(hf(h));
+			float x = hf(h + 1) * A, y = ground_y(z);
+			if (fabsf(x - track_x(st, A, z)) < brook_hw(z) * 1.3f + 0.01f)
+				continue;
+			int wet_spot = 0;
+			for (int q = 0; q < st->npud && !wet_spot; q++) {
+				float qx = (x - st->px[q]) / (st->prx[q] + 0.01f), qy = (y - st->py[q]) / (st->pry[q] + 0.006f);
+				wet_spot = qx * qx + qy * qy < 1.0f;
+			}
+			if (wet_spot)
+				continue;
+			reed_clump(st, c, x, y, (0.012f + 0.045f * hf(h + 2)) * z * (1.0f - 0.5f * snowy), (0.006f + 0.012f * hf(h + 3)) * z + 0.001f,
+				   7 + (int)(8 * hf(h + 4)), h, ctx->crisp ? 0.22f : 0.0f, ctx->crisp ? 0.42f : 0.1f + 0.14f * z, US_MAT_LEAF,
+				   hf(h + 5) < 0.3f);
+		}
+	}
+
+	/* ---- rushes and sedge at the puddles' edges ---- */
+	if (snowy < 0.7f)
+		for (int i = 0; i < st->npud; i++) {
+			float z = st->pd[i].z;
+			for (int sd = -1; sd <= 1; sd += 2) {
+				uint32_t h = hsh(i * 7919u + (sd > 0 ? 11u : 5u));
+				if (hf(h) < 0.25f - 0.2f * dens)
+					continue;
+				float x = st->px[i] + sd * st->prx[i] * (0.85f + 0.12f * hf(h + 1)), y = st->py[i] + st->pry[i] * 0.3f;
+				reed_clump(st, c, x, y, (0.015f + 0.05f * z) * (0.7f + 0.5f * hf(h + 2)) * (1.0f - 0.5f * snowy),
+					   0.004f + 0.012f * z, 7 + (int)(6 * hf(h + 3)), h, ctx->crisp ? 0.22f : 0.0f,
+					   ctx->crisp ? 0.45f : 0.14f + 0.14f * z, US_MAT_LEAF, 0);
+			}
+		}
+
+	/* ---- stones at the brook's edges and the rims of the hollows; wet tops catch the light ---- */
 	for (int i = 0; i < NSTONE; i++) {
 		float z = st->stz[i], x = st->stu[i] * A, y = ground_y(z);
 		float sr = (0.003f + 0.012f * z) * st->sts[i];
-		float sv = 0.26f + 0.14f * z, hv = us_sat(0.2f + 0.45f * st->wet * liquid + 0.3f * a->hat) * (0.5f + 0.5f * z);
+		float sv = 0.26f + 0.14f * z, hv = us_sat(0.2f + 0.45f * st->wet * liquid + 0.35f * st->sh) * (0.5f + 0.5f * z);
 		uint8_t sm = snowy > 0.5f ? US_MAT_SNOW : US_MAT_EARTH;
 		if (ctx->crisp) {
 			us_disc(c, x, y - sr * 0.3f, sr, 0.3f, sm);
@@ -2018,7 +2345,7 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 			flw_t *f = &st->fw[i];
 			float z = f->z, x = f->u * A, by = ground_y(z);
 			/* not in a puddle, not on the track */
-			int skip = fabsf(x - track_x(st, A, z)) < track_w(z) * 0.5f;
+			int skip = fabsf(x - track_x(st, A, z)) < brook_hw(z) * 1.4f + 0.004f;
 			for (int k = 0; k < st->npud && !skip; k++) {
 				float qx = (x - st->px[k]) / (st->prx[k] * 1.1f), qy = (by - st->py[k]) / (st->pry[k] * 1.3f);
 				skip = qx * qx + qy * qy < 1.0f;
@@ -2031,7 +2358,8 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 			f->nodv += (-28.0f * f->nod - 3.5f * f->nodv) * dt;
 			f->nod += f->nodv * dt;
 			float h = (0.01f + 0.085f * z * z) * f->h;
-			float sw = (0.1f + 0.7f * st->wind_s * (0.5f + gust) + 0.6f * st->kgs) * 0.4f * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, f->ph));
+			float sw = (0.1f + 0.7f * st->wind_s * (0.5f + gust)) * 0.4f * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, f->ph)) +
+				   2.0f * gust_at(st, x);
 			float a = sw + 0.35f * f->nod;
 			float hx = x + sinf(a) * h, hy = by - cosf(a) * h;
 			float mx = x + sinf(a * 0.4f) * h * 0.5f, my = by - cosf(a * 0.4f) * h * 0.5f;
@@ -2172,126 +2500,140 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 	blackbird_step(st, a, A, dt);
 	draw_blackbird(st, c, A, t);
 
-	/* ---- the fence along the track: posts receding, wires beaded with rain that drips off ---- */
+	/* ---- reed beds along the brook, a mossy boulder with the crow on it, a web strung between two rushes,
+	 * and the willow's beads dripping ---- */
 	{
-		float zp[NPOST], xp[NPOST], yp[NPOST], hp[NPOST];
-		for (int k = 0; k < NPOST; k++) {
-			float z = 1.08f / (1.0f + k * 0.5f);
-			zp[k] = z;
-			xp[k] = track_x(st, A, z) + st->fence_side * (0.62f * track_w(z) + 0.012f * z);
-			yp[k] = ground_y(z);
-			hp[k] = 0.13f * z;
-		}
-		uint8_t pm = US_MAT_EARTH;
-		for (int k = 0; k < NPOST; k++) {
-			float z = zp[k];
-			if (ctx->crisp)
-				us_line(c, xp[k], yp[k], xp[k], yp[k] - hp[k], 0.001f + 0.006f * z, 0.42f, pm);
-			else {
-				us_line(c, xp[k], yp[k], xp[k], yp[k] - hp[k], 0.0008f + 0.0045f * z, 0.3f + 0.15f * z, pm);
-				hl(c, xp[k] - 0.0025f * z, yp[k] - hp[k], xp[k] + 0.0025f * z, yp[k] - hp[k], 0.5f, pm);
+		float bside = st->bank_side;
+		/* reed beds: both banks, receding; their heads throw spray to the hat bands */
+		float rb_x[NREEDB], rb_y[NREEDB], rb_z[NREEDB];
+		int nrb = 0;
+		if (snowy < 0.8f) {
+			int nr = (int)(10 + 14 * dens);
+			for (int k = 0; k < nr; k++) {
+				uint32_t h = hsh(k * 2246822519u + 1234u);
+				float z = 0.16f + 0.84f * powf((k + hf(h)) / nr, 1.15f);
+				float sd = (k & 1) ? bside : -bside;
+				float x = track_x(st, A, z) + sd * (brook_hw(z) * (1.0f + 0.3f * hf(h + 1)) + 0.004f * z);
+				float y = ground_y(z) + 0.002f * z;
+				int wet_spot = 0;
+				for (int q = 0; q < st->npud && !wet_spot; q++) {
+					float qx = (x - st->px[q]) / (st->prx[q] + 0.01f), qy = (y - st->py[q]) / (st->pry[q] + 0.005f);
+					wet_spot = qx * qx + qy * qy < 1.0f;
+				}
+				if (wet_spot)
+					continue;
+				float hh = (0.04f + 0.1f * hf(h + 2)) * z * (1.0f - 0.5f * snowy);
+				float sp = (0.006f + 0.014f * hf(h + 3)) * z + 0.002f;
+				reed_clump(st, c, x, y, hh, sp, 8 + (int)(9 * hf(h + 4)), h, ctx->crisp ? 0.22f : 0.0f,
+					   ctx->crisp ? 0.45f : 0.16f + 0.14f * z, US_MAT_LEAF, hf(h + 5) < 0.5f);
+				if (nrb < NREEDB && z > 0.3f) {
+					rb_x[nrb] = x, rb_y[nrb] = y - hh * 0.9f, rb_z[nrb] = z;
+					nrb++;
+				}
 			}
-			if (snowy > 0.3f)
-				us_point(c, xp[k], yp[k] - hp[k] - 0.002f * z, 0.001f + 0.003f * z, 0.75f * snowy, US_MAT_SNOW);
 		}
-		/* hats: each near post answers its own band of the highs with a crown of spray off its cap */
-		const int CP = 2; /* the crow's post */
-		if (hat_hit) /* each hat knocks the spray off the next post along */
-			st->post_rr = (float)(1 + ((int)st->post_rr) % 6);
-		for (int k = 1; k <= 6; k++) {
+		/* hats: each reed bed answers its own band of the highs with spray shaken off its heads */
+		if (hat_hit)
+			st->reed_rr = (float)(1 + ((int)st->reed_rr) % 6);
+		for (int k = 1; k <= 6 && k < nrb; k++) {
 			int b = 23 + k;
-			float z = zp[k], top = yp[k] - hp[k];
-			/* busy hats keep the posts spraying; a sharp one fires at once */
+			float z = rb_z[k], top = rb_y[k];
 			st->crown_acc[k] += rdt * 3.0f * a->bands[b] * a->bands[b] * a->bands[b];
-			int fire = ((btrig >> b) & 1u) || st->crown_acc[k] >= 1.0f || (hat_hit && (int)st->post_rr == k);
+			int fire = ((btrig >> b) & 1u) || st->crown_acc[k] >= 1.0f || (hat_hit && (int)st->reed_rr == k);
 			if (fire)
 				st->crown_acc[k] = 0.0f;
-			if (fire && liquid > 0.5f && !(k == CP && st->crow_fly <= 0.0f)) {
+			if (fire && liquid > 0.5f) {
 				st->crown[k] = 1.0f;
-				splash(st, xp[k] / A, top, z * 0.8f, 0.0f, 3);
+				splash(st, rb_x[k] / A, top, z * 0.8f, 0.0f, 3);
 			}
-			st->crown[k] = us_approach(st->crown[k], 0.0f, 0.12f, rdt);
+			st->crown[k] = us_approach(st->crown[k], 0.0f, 0.2f, rdt);
 			if (st->crown[k] < 0.04f)
 				continue;
 			float cv = st->crown[k], hh = 0.011f * z * (1.2f - cv), sp = 0.003f * z;
 			if (ctx->crisp) {
-				us_put(c, (int)((xp[k] - sp) * c->s), (int)((top - hh) * c->s), 0.8f * cv, US_MAT_WATER);
-				us_put(c, (int)((xp[k] + sp) * c->s), (int)((top - hh) * c->s), 0.8f * cv, US_MAT_WATER);
+				us_put(c, (int)((rb_x[k] - sp) * c->s), (int)((top - hh) * c->s), 0.8f * cv, US_MAT_WATER);
+				us_put(c, (int)((rb_x[k] + sp) * c->s), (int)((top - hh) * c->s), 0.8f * cv, US_MAT_WATER);
 			} else
 				for (int q = -2; q <= 2; q++) {
-					float bx = xp[k] + q * sp * 0.6f;
+					float bx = rb_x[k] + q * sp * 0.6f;
 					hl(c, bx, top, bx + q * sp * 0.7f, top - hh * (1.0f - 0.12f * q * q), 0.85f * cv, US_MAT_WATER);
 				}
 		}
 
-		/* an orb web in the corner of the near span, beaded with rain that the air band lights */
+		/* the mossy boulder by the brook (the crow's perch) */
+		float bz = 0.54f, bxx = track_x(st, A, bz) + bside * (brook_hw(bz) + 0.045f), byy = ground_y(bz);
+		float bR = 0.032f;
+		{
+			float pts[2 * 21];
+			for (int k = 0; k <= 20; k++) {
+				float an = US_PI * k / 20.0f;
+				float rr = bR * (1.0f + 0.08f * sinf(an * 5.0f + 1.3f));
+				pts[2 * k] = bxx - cosf(an) * rr * 1.25f;
+				pts[2 * k + 1] = byy - sinf(an) * rr * 0.85f + 0.004f;
+			}
+			fill_span(c, pts, 21, ctx->crisp ? 0.2f : 0.0f, snowy > 0.5f ? US_MAT_SNOW : US_MAT_EARTH);
+			hpoly(c, pts, 21, ctx->crisp ? 0.36f : 0.3f + 0.15f * st->sh, snowy > 0.5f ? US_MAT_SNOW : US_MAT_EARTH);
+			/* moss on its shoulders, and a wet sheen */
+			for (int k = 0; k < 9; k++) {
+				float an = US_PI * (0.25f + 0.5f * k / 8.0f);
+				float mx = bxx - cosf(an) * bR * 1.2f, my = byy - sinf(an) * bR * 0.82f + 0.004f;
+				hl(c, mx, my, mx + (k & 1 ? 0.002f : -0.0015f) + gust_at(st, mx) * 0.01f, my - 0.004f - 0.002f * (k % 3), 0.32f,
+				   snowy > 0.5f ? US_MAT_SNOW : US_MAT_LEAF);
+			}
+			if (!ctx->crisp)
+				ellipse(c, bxx - bR * 0.3f, byy - bR * 0.55f, bR * 0.45f, bR * 0.18f, US_PI * 1.1f, US_PI * 1.7f,
+					us_sat(0.15f + 0.35f * st->wet * liquid + 0.35f * st->sh), US_MAT_WATER);
+		}
+
+		/* an orb web strung between two rushes at the boulder's foot, beaded with rain the shimmer lights */
 		if (!ctx->crisp && snowy < 0.4f) {
-			float wy1 = yp[1] - hp[1] * 0.55f; /* the lower wire at the post */
-			float R = 0.32f * (yp[1] - wy1);
-			if (fabsf(xp[2] - xp[1]) > R * 2.5f) {
-				float ox = (xp[2] > xp[1] ? 1.0f : -1.0f) * R * 1.15f; /* centre sits off the post */
-				float cx0 = xp[1] + ox, cy0 = us_lerp(yp[1], wy1, 0.52f);
-				cx0 += 0.0015f * us_noise2(t * 0.7f, 3.3f) + 0.004f * st->kgs * (ox > 0 ? 1.0f : -1.0f);
-				const int NSP = 11;
-				float sv = 0.13f + 0.06f * st->wet;
-				for (int k = 0; k < NSP; k++) {
-					float aa = US_TAU * k / NSP + 0.2f;
-					float rr = R * (0.85f + 0.15f * sinf(k * 2.7f));
-					hl(c, cx0, cy0, cx0 + cosf(aa) * rr, cy0 + sinf(aa) * rr * 0.92f, sv, US_MAT_STEM);
-				}
-				/* anchor threads: to the post, the wire and the grass */
-				hl(c, cx0 - ox * 0.85f, cy0 - R * 0.2f, xp[1], cy0 - R * 0.3f, sv, US_MAT_STEM);
-				hl(c, cx0, cy0 - R * 0.9f, cx0 + ox * 0.2f, wy1, sv, US_MAT_STEM);
-				hl(c, cx0 + ox * 0.3f, cy0 + R * 0.85f, cx0 + ox * 0.5f, yp[1] - 0.004f, sv * 0.8f, US_MAT_STEM);
-				float pts[2 * 61];
-				int n = 0;
-				for (int k = 0; k <= 60; k++) {
-					float aa = US_TAU * k / 12.0f + 0.2f, rr = R * (0.18f + 0.72f * k / 60.0f);
-					pts[2 * n] = cx0 + cosf(aa) * rr;
-					pts[2 * n + 1] = cy0 + sinf(aa) * rr * 0.92f;
-					n++;
-				}
-				hpoly(c, pts, n, sv * 0.9f, US_MAT_STEM);
-				for (int k = 0; k < 14; k++) {
-					float h1 = sinf(k * 12.9898f + 4.1f) * 43758.5f;
-					h1 -= floorf(h1);
-					float aa = US_TAU * (int)(h1 * NSP) / NSP + 0.2f, rr = R * (0.3f + 0.6f * (k / 14.0f));
-					float gl = fmaxf(st->air_s, a->hat) * us_sat(sinf(t * 1.9f + k * 2.3f) * 1.4f);
-					us_point(c, cx0 + cosf(aa) * rr, cy0 + sinf(aa) * rr * 0.92f, 0.0011f + 0.0008f * gl,
-						 us_sat(0.3f + 0.7f * gl + 0.15f * st->wet), US_MAT_WATER);
-				}
+			float R = 0.014f;
+			float sx0 = bxx - bside * (bR * 1.3f + 0.006f), sx1 = sx0 - bside * (2.6f * R + 0.008f);
+			float sy = byy + 0.006f, hgt = 0.075f;
+			float lean = gust_at(st, sx0) * 0.25f;
+			hl(c, sx0, sy, sx0 + lean, sy - hgt, 0.3f, US_MAT_LEAF);
+			hl(c, sx1, sy, sx1 + lean * 1.2f, sy - hgt * 0.9f, 0.3f, US_MAT_LEAF);
+			float cx0 = 0.5f * (sx0 + sx1) + lean * 0.6f, cy0 = sy - hgt * 0.6f;
+			cx0 += 0.0015f * us_noise2(t * 0.7f, 3.3f) + 0.002f * st->ri * sinf(t * 6.0f);
+			const int NSP = 11;
+			float sv = 0.13f + 0.06f * st->wet;
+			for (int k = 0; k < NSP; k++) {
+				float aa = US_TAU * k / NSP + 0.2f;
+				float rr = R * (0.85f + 0.15f * sinf(k * 2.7f));
+				hl(c, cx0, cy0, cx0 + cosf(aa) * rr, cy0 + sinf(aa) * rr * 0.92f, sv, US_MAT_STEM);
+			}
+			hl(c, cx0 - R, cy0 - R * 0.3f, sx0 + lean * 0.6f, cy0 - R * 0.4f, sv, US_MAT_STEM);
+			hl(c, cx0 + R, cy0 - R * 0.2f, sx1 + lean * 0.7f, cy0 - R * 0.3f, sv, US_MAT_STEM);
+			float pts[2 * 61];
+			int n = 0;
+			for (int k = 0; k <= 60; k++) {
+				float aa = US_TAU * k / 12.0f + 0.2f, rr = R * (0.18f + 0.72f * k / 60.0f);
+				pts[2 * n] = cx0 + cosf(aa) * rr;
+				pts[2 * n + 1] = cy0 + sinf(aa) * rr * 0.92f;
+				n++;
+			}
+			hpoly(c, pts, n, sv * 0.9f, US_MAT_STEM);
+			for (int k = 0; k < 14; k++) {
+				float h1 = sinf(k * 12.9898f + 4.1f) * 43758.5f;
+				h1 -= floorf(h1);
+				float aa = US_TAU * (int)(h1 * NSP) / NSP + 0.2f, rr = R * (0.3f + 0.6f * (k / 14.0f));
+				float gl = fmaxf(st->air_s, st->sh) * us_sat(sinf(t * 1.9f + k * 2.3f) * 1.4f);
+				us_point(c, cx0 + cosf(aa) * rr, cy0 + sinf(aa) * rr * 0.92f, 0.0011f + 0.0008f * gl,
+					 us_sat(0.3f + 0.7f * gl + 0.15f * st->wet), US_MAT_WATER);
 			}
 		}
 
-		/* two wires, sagging between the posts */
-		float wl[2] = {0.9f, 0.55f};
-		for (int wi = 0; wi < 2; wi++)
-			for (int k = 0; k + 1 < NPOST; k++) {
-				float pts[2 * 7];
-				float sag = 0.012f * zp[k + 1];
-				for (int i = 0; i <= 6; i++) {
-					float f = i / 6.0f;
-					pts[2 * i] = us_lerp(xp[k], xp[k + 1], f);
-					pts[2 * i + 1] = us_lerp(yp[k] - hp[k] * wl[wi], yp[k + 1] - hp[k + 1] * wl[wi], f) + sag * 4.0f * f * (1.0f - f);
-				}
-				if (ctx->crisp)
-					us_polyline(c, pts, 7, 0.001f, 0.3f, US_MAT_STEM);
-				else
-					hpoly(c, pts, 7, 0.22f + 0.12f * zp[k], US_MAT_STEM);
-			}
-		/* beads: gather on the wires while it rains, grow, slide to the sag and drip */
+		/* beads: rain gathers on the willow's strand tips, the drops grow and let go */
 		st->bead_acc += dt * (1.5f + 30.0f * st->rain_amt) * liquid * (1.0f - st->freeze);
 		while (st->bead_acc >= 1.0f && st->nbd < MAX_BEAD) {
 			st->bead_acc -= 1.0f;
 			bead_t *b = &st->bd[st->nbd++];
-			b->span = (int)(powf(us_rand(r), 1.8f) * (NPOST - 1));
-			b->f = us_randr(r, 0.05f, 0.95f);
+			b->strand = (int)(us_rand(r) * NWSTR);
 			b->size = 0.1f;
-			b->wire = us_rand(r) < 0.6f ? 0.0f : 1.0f;
 		}
 		if (st->bead_acc > 1.0f)
 			st->bead_acc = 1.0f;
-		if (hat_hit && st->nbd > 0) { /* a hat shakes the fattest bead off the wire */
+		if (hat_hit && st->nbd > 0) { /* a hat shakes the fattest bead off */
 			int bi = 0;
 			for (int i = 1; i < st->nbd; i++)
 				if (st->bd[i].size > st->bd[bi].size)
@@ -2301,17 +2643,11 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		}
 		for (int i = 0; i < st->nbd;) {
 			bead_t *b = &st->bd[i];
-			int k = b->span;
 			b->size += dt * (0.15f + 0.8f * st->rain_amt) * liquid;
-			b->f += (0.5f - b->f) * dt * 0.25f * b->size;
-			float wv = b->wire ? wl[1] : wl[0];
-			float sag = 0.012f * zp[k + 1];
-			float x = us_lerp(xp[k], xp[k + 1], b->f);
-			float y = us_lerp(yp[k] - hp[k] * wv, yp[k + 1] - hp[k + 1] * wv, b->f) + sag * 4.0f * b->f * (1.0f - b->f);
-			float z = us_lerp(zp[k], zp[k + 1], b->f);
-			if (b->size >= 1.0f || st->freeze > 0.5f) {
-				/* it lets go */
-				if (st->nsp < MAX_SPL && st->freeze < 0.5f) {
+			float x = st->wsx[b->strand], y = st->wsy[b->strand];
+			float z = 0.3f;
+			if (b->size >= 1.0f || st->freeze > 0.5f || y <= 0.0f) {
+				if (st->nsp < MAX_SPL && st->freeze < 0.5f && y > 0.0f) {
 					spl_t *s = &st->sp[st->nsp++];
 					s->u = x / A;
 					s->y = y + 0.002f;
@@ -2324,37 +2660,35 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 				continue;
 			}
 			float br = (0.0007f + 0.0026f * z) * (0.5f + 0.5f * b->size);
-			/* the air band catches them: a glint runs along the wire */
-			float glint = fmaxf(st->air_s, a->hat) * (0.5f + 0.5f * sinf(t * 2.7f + i * 1.9f));
-			us_point(c, x, y + br * 0.6f, ctx->crisp ? 0.001f : br, us_sat(0.5f + 0.35f * b->size + 0.5f * glint), US_MAT_WATER);
+			float glint = fmaxf(st->air_s, st->sh) * (0.5f + 0.5f * sinf(t * 2.7f + i * 1.9f));
+			us_point(c, x, y + br * 0.6f, ctx->crisp ? 0.001f : br, us_sat(0.4f + 0.35f * b->size + 0.5f * glint), US_MAT_WATER);
 			i++;
 		}
 
-		/* the crow: perched on a post it looks about and shuffles its wings on the beats; the first hit
+		/* the crow: perched on the boulder it looks about and shuffles its wings; the first hit
 		 * after a lull (the drop landing) startles it into a wide loop over the meadow before it settles */
 		{
-			float z = zp[CP], L = 0.07f * z;
-			float px0 = xp[CP], py0 = yp[CP] - hp[CP] - 0.0015f * z;
+			float z = bz, L = 0.07f * z;
+			float px0 = bxx - bR * 0.1f, py0 = byy - bR * 0.85f + 0.003f;
 			st->crow_cool -= dt;
-			st->crow_flap = us_approach(st->crow_flap, 0.0f, 0.22f, rdt);
+			st->crow_ft = us_approach(st->crow_ft, 0.0f, 0.3f, rdt);
 			if (st->crow_fly <= 0.0f) {
-				/* the snare makes it throw up its wings; the kick only rocks it */
+				/* the snare makes it lift its wings; the ripple rocks it */
 				if (snare_hit)
-					st->crow_flap = 1.0f;
-				else if (kick_hit)
-					st->crow_flap = us_sat(st->crow_flap + 0.25f);
+					st->crow_ft = 1.0f;
 				if (a->beat && st->crow_cool <= 0.0f && (lull > 2.5f || (a->onset > 0.95f && us_rand(r) < 0.02f))) {
 					st->crow_fly = 1e-4f;
 					st->crow_cool = 20.0f;
 					st->crow_fdir = us_noise2(t * 0.13f, st->so + 9.0f) > 0.0f ? 1.0f : -1.0f;
 				}
 			}
+			st->crow_flap = us_approach(st->crow_flap, fmaxf(st->crow_ft, 0.25f * st->ri), st->crow_ft > st->crow_flap ? 0.08f : 0.25f, rdt);
 			if (st->crow_fly > 0.0f) {
 				st->crow_fly += dt / 7.0f;
 				st->crow_wing += dt * (10.0f + 5.0f * a->level) * (st->crow_fly < 0.85f ? 1.0f : 0.6f);
 				if (st->crow_fly >= 1.0f) {
 					st->crow_fly = 0.0f;
-					st->crow_flap = 1.0f; /* folds its wings on landing */
+					st->crow_ft = 1.0f; /* folds its wings on landing */
 				}
 			}
 			if (st->crow_fly > 0.0f) {
@@ -2371,8 +2705,12 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 				if (ctx->crisp)
 					dark_line(c, bx - dir * Lf * 0.3f, by, bx + dir * Lf * 0.3f, by - Lf * 0.04f, 10, US_MAT_BG);
 				else {
-					hl(c, bx - dir * Lf * 0.3f, by, bx + dir * Lf * 0.28f, by - Lf * 0.04f, 0.6f, cm);
-					us_point(c, bx + dir * Lf * 0.3f, by - Lf * 0.05f, Lf * 0.06f, 0.6f, cm);
+					/* a solid black body (a lens from tail to beak) with a fine lit edge */
+					float bp[12] = {bx - dir * Lf * 0.34f, by + Lf * 0.01f, bx - dir * Lf * 0.05f, by - Lf * 0.07f,
+							bx + dir * Lf * 0.28f, by - Lf * 0.08f, bx + dir * Lf * 0.38f, by - Lf * 0.04f,
+							bx + dir * Lf * 0.2f, by + Lf * 0.02f, bx - dir * Lf * 0.1f, by + Lf * 0.05f};
+					fill_span(c, bp, 6, 0.0f, US_MAT_BG);
+					hpoly(c, bp, 6, 0.45f, cm);
 				}
 				for (int sd = -1; sd <= 1; sd += 2) {
 					float elx = bx + sd * ex, ely = by - Lf * (0.12f * wv + 0.04f);
@@ -2381,8 +2719,12 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 						dark_line(c, bx, by, elx, ely, 10, US_MAT_BG);
 						dark_line(c, elx, ely, tpx, tpy, 10, US_MAT_BG);
 					} else {
-						hl(c, bx, by, elx, ely, 0.6f, cm);
-						hl(c, elx, ely, tpx, tpy, 0.5f, cm);
+						/* a broad wing: leading edge to the wrist and tip, a fingered trailing edge back */
+						float wp[10] = {bx - dir * Lf * 0.06f, by - Lf * 0.04f, elx, ely - Lf * 0.03f, tpx, tpy,
+								us_lerp(elx, tpx, 0.4f) - dir * Lf * 0.12f, us_lerp(ely, tpy, 0.4f) + Lf * 0.1f,
+								bx - dir * Lf * 0.16f, by + Lf * 0.03f};
+						fill_span(c, wp, 5, 0.0f, US_MAT_BG);
+						hpoly(c, wp, 5, 0.4f, cm);
 					}
 				}
 			} else {
@@ -2414,6 +2756,7 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 						fill_dark(c, wp, 4, 10, US_MAT_BG);
 					}
 				} else {
+					fill_span(c, pts, 10, 0.0f, US_MAT_BG); /* a solid black bird with a lit edge */
 					hpoly(c, pts, 10, 0.6f, cm);
 					hl(c, px0 - dir * 0.04f * L, py0 - 0.4f * L, px0 + dir * wtx * L, py0 + wty * L, 0.5f, cm);
 					hl(c, px0 + dir * wtx * L, py0 + wty * L, px0 - dir * 0.3f * L, py0 - 0.2f * L, 0.35f, cm);
@@ -2461,10 +2804,9 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 					float room = (1.0f - sqrtf(qx * qx + qy * qy)) * st->prx[hit];
 					float rmax = fminf((0.012f + 0.055f * d->z) * us_randr(r, 0.7f, 1.2f), room + 0.004f * d->z);
 					add_ring(st, nu, d->land, d->z, rmax);
-					} else if (st->freeze < 0.5f && st->wet > 0.35f && d->z > 0.1f &&
-						   fabsf(fabsf(x - track_x(st, A, d->z)) - 0.32f * track_w(d->z)) < 0.03f * track_w(d->z) + 0.002f) {
-						/* into the water standing in a wheel rut */
-						add_ring(st, nu, d->land, d->z, 0.004f + 0.014f * d->z);
+					} else if (st->freeze < 0.5f && d->z > 0.08f && fabsf(x - track_x(st, A, d->z)) < brook_hw(d->z) * 0.8f) {
+						/* into the brook */
+						add_ring(st, nu, d->land, d->z, fminf(0.004f + 0.014f * d->z, brook_hw(d->z) * 0.5f));
 					} else if (d->z > 0.25f && us_rand(r) < 0.5f + 0.5f * d->z) {
 					splash(st, nu, d->land, d->z, vx, d->z > 0.6f ? 3 : 2);
 				}
@@ -2572,12 +2914,14 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		gy *= gn;
 		for (int i = 0; i < st->ngl;) {
 			glint_t *g = &st->gl[i];
-			g->life -= rdt / 0.09f;
+			g->life -= rdt / 0.4f;
 			if (g->life <= 0.0f) {
 				*g = st->gl[--st->ngl];
 				continue;
 			}
-			float x = g->u * A, y = g->y, v = us_sat(0.55f + 0.45f * g->life) * (0.6f + 0.4f * g->z);
+			/* each glints in and out over ~0.4 s, falling with the drizzle */
+			g->y += rdt * (0.1f + 0.5f * g->z);
+			float x = g->u * A, y = g->y, v = sinf(US_PI * g->life) * (0.6f + 0.4f * g->z);
 			if (ctx->crisp) {
 				us_put(c, (int)(x * c->s), (int)(y * c->s), v, US_MAT_WATER);
 				if (g->z > 0.6f)
@@ -2592,12 +2936,23 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		}
 	}
 
+	/* ---- ferns at the front corners, under the foxgloves ---- */
+	if (snowy < 0.6f) {
+		int nfern = 2 + (int)(3 * dens);
+		for (int k = 0; k < nfern; k++) {
+			uint32_t h = hsh(k * 40503u + 17u);
+			int left = k & 1;
+			float u = left ? 0.02f + 0.16f * hf(h) : 0.82f + 0.16f * hf(h);
+			float x = u * A, y = 0.95f + 0.06f * hf(h + 1);
+			fern(st, c, x, y, (0.1f + 0.06f * hf(h + 2)) * (1.0f - 0.5f * snowy), h, ctx->crisp ? 0.22f : 0.0f,
+			     ctx->crisp ? 0.45f : 0.24f, US_MAT_LEAF);
+		}
+	}
+
 	/* ---- foxgloves at the front corners ---- */
-	if (hat_hit) {
-		st->fox_glint = 1.0f;
+	if (hat_hit)
 		st->fox_gb = (int)(us_rand(&st->lrng) * 9.0f);
-	} else
-		st->fox_glint = us_approach(st->fox_glint, 0.0f, 0.07f, rdt);
+	st->fox_glint = us_approach(st->fox_glint, st->sh, 0.12f, rdt);
 	draw_foxgloves(st, ctx, c, A, snowy, gust, dt);
 
 	/* ---- the snow drift along the foreground: settles, smooths, melts out of winter ---- */
@@ -2635,6 +2990,11 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 		}
 	}
 
+	/* ---- a band of tussocky grass along the bottom edge, bowing under the rain on the gust ---- */
+	if (snowy < 0.6f)
+		sward_front(st, c, A, 1.0f - 0.004f, (0.045f + 0.02f * dens) * (1.0f - 0.6f * snowy), (int)(90 + 60 * dens),
+			    0.0f, ctx->crisp ? 0.4f : 0.2f, !ctx->crisp, 0x5eedu);
+
 	/* ---- foreground grass at the bottom edge, swaying with the wind, buried by the drift ---- */
 	{
 		int nb = (int)(MAX_BLADES * (0.3f + 0.7f * dens));
@@ -2645,9 +3005,10 @@ us_disc(c, cx, cy, cr, 0.45f, US_MAT_LEAF);
 			float h = (0.03f + 0.09f * st->bh[i]) * (1.0f - 0.4f * winter) - drift_at(st, u) * 1.1f;
 			if (h < 0.006f)
 				continue;
-			float sw = (0.12f + 1.1f * st->wind_s * (0.5f + gust) + 0.9f * st->kgs) * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, st->bp[i]));
-			/* the snare's burst of heavy drops lashes the grass: the blades shudder */
-			sw += 0.8f * st->shiv * sinf(t * 47.0f + st->bp[i] * 7.0f);
+			float sw = (0.12f + 1.1f * st->wind_s * (0.5f + gust)) * (0.6f + 0.4f * us_noise2(x * 3.0f - st->gust_t, st->bp[i])) +
+				   5.0f * gust_at(st, x);
+			/* the ripple shivers through the blades */
+			sw += 0.5f * st->shiv * sinf(t * 8.0f + st->bp[i] * 7.0f);
 			float pts[10];
 			for (int k = 0; k < 5; k++) {
 				float f = k / 4.0f;
