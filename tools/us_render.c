@@ -255,7 +255,7 @@ int main(int argc, char **argv)
 	uint8_t *prev_luma = NULL;
 	size_t luma_n = 0;
 	if (mf)
-		fprintf(mf, "t,level,sub,bass,lowmid,mid,high,air,onset,beat,kick,centroid,width,swell,active,snare,hat,kick_hit,snare_hit,hat_hit,luma,delta\n");
+		fprintf(mf, "t,level,sub,bass,lowmid,mid,high,air,onset,beat,kick,centroid,width,swell,active,snare,hat,kick_hit,snare_hit,hat_hit,luma,delta,flow,gust,ripple,shimmer\n");
 	for (int fi = 0; fi < total; fi++) {
 		float t = t0 + fi * dt;
 		if (synth) {
@@ -309,10 +309,10 @@ int main(int argc, char **argv)
 				dsum += abs(y - prev_luma[q]);
 				prev_luma[q] = (uint8_t)y;
 			}
-			fprintf(mf, "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%.3f,%.4f\n", t,
+			fprintf(mf, "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f\n", t,
 				feat.level, feat.sub, feat.bass, feat.lowmid, feat.mid, feat.high, feat.air, feat.onset, feat.beat,
 				feat.kick, feat.centroid, feat.width, feat.swell, feat.active, feat.snare, feat.hat, feat.kick_hit, feat.snare_hit,
-				feat.hat_hit, sum / n, dsum / n);
+				feat.hat_hit, sum / n, dsum / n, e.flow.x[0], e.flow.x[1], e.flow.x[2], e.flow.x[3]); /* spring states 0..1 (the signals scenes see add a small idle floor) */
 		}
 		if (t + 1e-4f < start)
 			continue;

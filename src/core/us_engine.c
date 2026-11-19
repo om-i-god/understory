@@ -15,6 +15,7 @@ const us_scene_vt *us_scene_find(const char *id)
 void us_engine_init(us_engine *e)
 {
 	memset(e, 0, sizeof(*e));
+	us_flow_reset(&e->flow);
 	e->look.style = US_STYLE_INK;
 	e->look.tint[0] = e->look.tint[1] = e->look.tint[2] = 235;
 	e->look.glow = 0.3f;
@@ -174,6 +175,8 @@ void us_engine_frame(us_engine *e, const us_audio *a_in, float dt, double clock_
 	float sk = s < 0.5f ? us_lerp(0.2f, 1.0f, s * 2) : us_lerp(1.0f, 2.5f, (s - 0.5f) * 2);
 	float sdt = dt * sk;
 	e->sim_t += sdt;
+	/* flow signals: springs fed by the reactivity-scaled features (never rescaled afterwards) */
+	us_flow_update(&e->flow, &a, dt, sdt);
 
 	us_world *w = us_engine_world(e);
 	/* shared world steps once per wall-clock frame; private world with our own clock */
@@ -235,13 +238,11 @@ void us_engine_frame(us_engine *e, const us_audio *a_in, float dt, double clock_
 			e->bloom_buf = malloc(need * sizeof(float));
 			e->bloom_n = e->bloom_buf ? need : 0;
 		}
-		/* the light breathes with the music: kicks flare the glow, the phrase swell lifts it, and
-		 * silence leaves it exactly as set. Eased (≈0.25 s decay) so it never strobes. */
-		float kp = us_sat(a.kick * 0.8f + a.onset * 0.3f);
-		e->light_pulse = kp > e->light_pulse ? us_lerp(e->light_pulse, kp, 0.6f)
-						     : e->light_pulse * powf(0.5f, dt / 0.12f);
+		/* the light breathes with the music: the flow and gusts swell the glow, the phrase swell lifts it,
+		 * and silence leaves it exactly as set. Springs, so it never blinks. */
 		float act = us_sat(a.active);
-		float amt = e->look.bloom * (1.0f + act * (0.45f * e->light_pulse + 0.25f * (a.swell - 0.4f)));
+		float amt = e->look.bloom *
+			    (1.0f + act * (0.35f * a.flow + 0.25f * a.gust + 0.25f * (a.swell - 0.4f)));
 		if (e->bloom_buf)
 			us_bloom_rgba(e->rgba, e->canvas.w, e->canvas.h, e->look.invert,
 				      us_clampf(amt, 0.0f, 1.6f * e->look.bloom + 0.05f), e->bloom_buf);

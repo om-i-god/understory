@@ -452,6 +452,36 @@ static void test_flow_nan(void)
 	CHECK(bad == 0, "non-finite audio leaked into flow outputs %d times", bad);
 }
 
+/* the flow belongs to the engine (one per source): a scene change keeps the swell going */
+static void test_flow_survives_scene_change(void)
+{
+	us_engine e;
+	us_engine_init(&e);
+	us_engine_set_scene(&e, "meadow", 3);
+	us_look look = {.style = US_STYLE_PIXEL, .tint = {200, 220, 255}};
+	us_engine_configure(&e, &look, 320, 180, 1, 1.0f);
+	e.params.reactivity = 1.0f; /* hottest setting */
+	double t = 0;
+	for (int i = 0; i < 3 * 60; i++) {
+		us_audio a;
+		hot_input(&a, i);
+		t += FDT;
+		us_engine_frame(&e, &a, FDT, t);
+	}
+	us_flow before = e.flow;
+	CHECK(before.drift > 0.3, "engine never advanced the flow (drift %.3f)", before.drift);
+	CHECK(before.x[0] > 0.4f, "engine flow didn't rise on loud audio (%.2f)", before.x[0]);
+	us_engine_set_scene(&e, "storm", 3);
+	CHECK(memcmp(&before, &e.flow, sizeof(before)) == 0, "scene change reset the flow");
+	us_audio a;
+	hot_input(&a, 180);
+	us_engine_frame(&e, &a, FDT, t + FDT);
+	for (int k = 0; k < 4; k++)
+		CHECK(fabsf(e.flow.x[k] - before.x[k]) <= 0.15f, "%s jumped %.2f across the scene change", flow_name[k],
+		      e.flow.x[k] - before.x[k]);
+	us_engine_free(&e);
+}
+
 static void test_scenes(void)
 {
 	us_analyzer *an = us_analyzer_create();
@@ -549,6 +579,7 @@ int main(void)
 	test_flow_silence_idle();
 	test_flow_slow_speed();
 	test_flow_nan();
+	test_flow_survives_scene_change();
 	test_scenes();
 	test_journey();
 	if (fails) {

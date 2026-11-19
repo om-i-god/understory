@@ -4,6 +4,7 @@
 #include "us_canvas.h"
 #include "us_compose.h"
 #include "us_world.h"
+#include "us_flow.h"
 
 /* The 3-macro contract every scene interprets, all 0..1, default 0.5. */
 typedef struct us_params {
@@ -68,7 +69,7 @@ typedef struct us_engine {
 	uint32_t xf_count;
 	us_canvas disp;  /* composited display canvas used during a dissolve (and for bloom) */
 	float *bloom_buf;
-	float light_pulse; /* eased kick envelope that makes the bloom breathe with the music */
+	us_flow flow; /* momentum signals for this source; survives scene changes */
 	size_t bloom_n;
 } us_engine;
 
