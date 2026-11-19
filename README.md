@@ -30,7 +30,7 @@ settle. Nothing ever freezes: in silence the world keeps breathing.
 | Snowfall | laden boughs shed their snow in a puff and spring back up | a gust whirls a flurry across the clearing; a strong one sends the owl off | flakes and snow crystals glint in the light | heavier snowfall, a warmer, wider glow from the cabin window |
 | Dunes | a sand avalanche slides down a slip face, the dunes' light pulses | a gust tears spindrift off every crest; a strong one spins up a dust devil | sand grains glitter on the lit faces, stars flash | more sand streams off the crests, the Milky Way brightens |
 | Deep Sea | every jellyfish bell contracts and they surge upward together | a shockwave of bioluminescent plankton bursts outward | comb-jelly rainbows ripple, marine snow sparkles | how much of the abyss lights up |
-| Misty Valley | the waterfall surges and mist billows down the valley | the cranes lift off with big wingbeats, the old pine sheds needles | spray and dew glint, glitter runs down the river | the mist lifts to reveal the far peaks, the light warms |
+| Misty Valley | a gust front rolls through the forest crowns, bamboo and reeds, the waterfall swells and mist rolls out along the valley floor | leaves and needles flutter, the old pine sheds needles, a crane lifts off the shallows | spray and dew twinkle, glitter runs down the river | the mist lifts to reveal the far peaks, the light warms, fireflies glow over the shallows |
 
 Every place is inhabited, and its creatures answer the music too: a heron strikes on the snare in the marsh, pond and
 river; a fox pounces into the snow; caribou lift their heads under the aurora; jerboas hop on the kick in the dunes;
