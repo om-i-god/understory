@@ -807,13 +807,13 @@ static void draw_wave(st_t *st, const us_ctx *ctx, us_canvas *c, int wi, int ns,
 			}
 		}
 		{
-			const int NH = 80;
+			const int NH = 44;
 			for (int q = 0; q < NH; q++) {
 				float hq = hash1(q * 0.613f + wv->seed * 0.17f), hl = hash1(hq * 37.1f + 0.3f);
 				float xf = (q + 0.1f + 0.8f * hq) / NH;
 				int i = (int)(xf * ns + 0.5f);
 				float s = sv[i] * (1.0f - br[i]) * us_smooth(0.3f, 0.8f, wv->steep);
-				if (s < 0.2f || hl < 0.35f || yt[i] >= ocv[i])
+				if (s < 0.2f || hl < 0.5f || yt[i] >= ocv[i] || us_noise2(xf * 13.0f + wv->seed, 2.1f) < -0.1f)
 					continue;
 				if (hsa[i] < 0.008f)
 					continue;
@@ -822,7 +822,7 @@ static void draw_wave(st_t *st, const us_ctx *ctx, us_canvas *c, int wi, int ns,
 				if (y1 >= ocv[i])
 					y1 = ocv[i];
 				float x = xf * A;
-				wu_line(c, x, y0, x - wv->pd * face * 0.06f, y1, 0.26f * s * pl, US_MAT_WATER);
+				wu_line(c, x, y0, x - wv->pd * face * (0.03f + 0.14f * hl), y1, 0.26f * s * pl * (0.6f + 0.4f * hq), US_MAT_WATER);
 			}
 		}
 		/* broken stretches: whitewater as billows (rows of rounded bumps), streaks of foam falling down the
@@ -1243,6 +1243,50 @@ static void sward_band(us_canvas *c, const st_t *st, int crisp, int which, float
 			else
 				us_disc(c, fl[2 * k], fl[2 * k + 1], fminf(hgt * 0.05f, 0.0026f) + 0.0006f, fv, US_MAT_BLOOM);
 		}
+	}
+}
+
+/* the headland's crown: a run of rounded cushions of thrift, gorse and grass of uneven sizes (never a saw
+ * edge), filled dark with a lit scalloped rim, leaning a little in the gust front; pink thrift heads glint */
+static void crown_cushions(us_canvas *c, const st_t *st, int crisp, float x0, float x1, float fillv, float rimv, float dens)
+{
+	float x = x0;
+	for (int q = 0; q < 120 && x < x1; q++) {
+		float h1 = hash1(q * 0.731f + 0.13f), h2 = hash1(q * 1.917f + 0.61f);
+		float w = st->A_ * (0.007f + 0.016f * h1 * h1);
+		float xm = x + 0.5f * w;
+		float base = band_y(st, 0, xm) + 0.001f;
+		if (base > proj_y(Z_HD) - 0.004f) { /* down at the waterline: nothing grows */
+			x += w;
+			continue;
+		}
+		float hgt = w * (0.28f + 0.32f * h2) * (0.8f + 0.4f * dens);
+		float lean = (gust_at(st, xm) * 1.5f + 3.0f * st->rat) * hgt;
+		enum { K = 9 };
+		float pt[2 * (K + 2)];
+		for (int k = 0; k < K; k++) {
+			float u = (float)k / (K - 1), an = US_PI * u;
+			float bx = x + w * u, by = band_y(st, 0, bx) + 0.001f;
+			float r = 1.0f + 0.12f * sinf(k * 2.7f + q); /* lumpy */
+			pt[2 * k] = bx + lean * sinf(an), pt[2 * k + 1] = by - hgt * sinf(an) * r;
+		}
+		pt[2 * K] = x + w, pt[2 * K + 1] = base + 0.004f;
+		pt[2 * K + 2] = x, pt[2 * K + 3] = base + 0.004f;
+		fill_poly(c, pt, K + 2, fillv, US_MAT_LEAF);
+		if (crisp)
+			us_polyline(c, pt, K, 1.0f / c->s, rimv, US_MAT_LEAF);
+		else
+			for (int k = 1; k < K; k++)
+				wu_line(c, pt[2 * k - 2], pt[2 * k - 1], pt[2 * k], pt[2 * k + 1], rimv * (0.75f + 0.25f * sinf(US_PI * k / (K - 1))), US_MAT_LEAF);
+		if (h2 > 0.55f) { /* thrift in flower */
+			float fv = us_sat(0.45f + 0.3f * rimv + 0.35f * st->hat_env * h1);
+			float fx = pt[2 * 4], fy = pt[2 * 4 + 1];
+			if (crisp)
+				us_put(c, (int)(fx * c->s), (int)(fy * c->s), fv, US_MAT_BLOOM);
+			else
+				us_disc(c, fx, fy - 0.0008f, 0.0011f, fv, US_MAT_BLOOM);
+		}
+		x += w * (0.7f + 0.25f * h2); /* cushions overlap */
 	}
 }
 
@@ -1770,9 +1814,20 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			for (int k = 1; k <= 60; k++) {
 				float x = hp[2 * k], y = hp[2 * k + 1];
 				wu_line(c, hp[2 * k - 2], hp[2 * k - 1], x, y, lv, US_MAT_EARTH);
-				/* strata hatched down the cliff and the slopes, shading away from the moon */
-				if (k % 3 == 1 && y < hb - 0.004f)
-					wu_line(c, x, y + 0.003f, x + (right ? 0.008f : -0.008f), hb - 0.001f, lv * 0.3f, US_MAT_EARTH);
+			}
+			/* sparse strata: broken, wavering bands following the slope down the face (never a regular comb) */
+			for (int sl = 1; sl <= 3; sl++) {
+				float f = 0.22f * sl + 0.08f * hash1(sl * 0.71f + 0.3f);
+				for (int k = 1; k <= 60; k++) {
+					if (hb - hp[2 * k + 1] < 0.014f || hb - hp[2 * k - 1] < 0.014f)
+						continue;
+					float n = us_noise2(hp[2 * k] * 11.0f + sl * 3.1f, sl * 1.7f);
+					if (n < 0.1f)
+						continue;
+					float y0 = us_lerp(hp[2 * k - 1], hb, f) + 0.0025f * us_noise2(hp[2 * k - 2] * 37.0f, sl * 2.3f);
+					float y1 = us_lerp(hp[2 * k + 1], hb, f) + 0.0025f * us_noise2(hp[2 * k] * 37.0f, sl * 2.3f);
+					wu_line(c, hp[2 * k - 2], y0, hp[2 * k], y1, lv * (0.18f + 0.12f * n), US_MAT_EARTH);
+				}
 			}
 			wu_line(c, hx0, hb, hx1, hb, lv * 0.5f, US_MAT_WATER); /* where it meets the sea */
 			/* the stack: filled dark, a rim lit on the moon's side, the moonlit face hatched in fine
@@ -1793,16 +1848,16 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float v = lv * 0.8f + 0.55f * glow * us_sat(0.3f + side);
 				wu_line(c, pp[2 * k - 2], pp[2 * k - 1], x, pp[2 * k + 1], v, side > 0.2f && glow > 0.4f ? US_MAT_LIGHT : US_MAT_EARTH);
 			}
-			for (int q = 0; q < 14; q++) {
-				float f = (q + 0.5f) / 14.0f;
+			for (int q = 0; q < 7; q++) {
+				float f = (q + 0.2f + 0.6f * hash1(q * 0.53f + 0.2f)) / 7.0f;
 				float x = sx + sdir * sw * 0.5f * (0.05f + 0.9f * f);
 				float top = sk_top(st, x / A);
-				if (top > 1.5f || sb - top < 0.01f)
+				if (top > 1.5f || sb - top < 0.04f) /* only on the tall pillar, not the stump */
 					continue;
 				float run = 0.5f + 0.5f * sinf(q * 1.9f + st->drift * 2.5f);
 				float v = glow * (0.1f + 0.22f * f) * (0.75f + 0.25f * run + 0.4f * st->snare_env * run);
 				float y0 = top + 0.004f + 0.01f * hash1(q * 0.37f), y1 = sb - 0.003f - (sb - top) * 0.25f * hash1(q * 0.91f);
-				wu_line(c, x, y0, x, y1, v, f > 0.6f && glow > 0.5f ? US_MAT_LIGHT : US_MAT_EARTH);
+				wu_line(c, x, y0, x - sdir * 0.004f * (hash1(q * 1.7f) - 0.3f), y1, v, f > 0.6f && glow > 0.5f ? US_MAT_LIGHT : US_MAT_EARTH);
 			}
 		}
 		/* the swell washing round the stack's foot: a band of foam that rides up with the gust */
@@ -1831,7 +1886,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		/* thrift and grass along the headland's crown and on top of the stack */
 		{
 			float fv = ctx->crisp ? 0.17f : 0.03f, rv = ctx->crisp ? 0.62f : (0.25f + 0.35f * glow) * (0.8f + 0.3f * st->lvl_slow);
-			sward_band(c, st, ctx->crisp, 0, hx0, hx1, 30 + (int)(22 * dens), 0.011f, 0.0f, 0.004f, fv, rv, US_MAT_LEAF, 0.5f + 0.5f * dens, 1);
+			crown_cushions(c, st, ctx->crisp, hx0, hx1, fv, rv, dens);
 			sward_band(c, st, ctx->crisp, 1, sx - sw * 0.5f, sx + sw * 0.5f, 12, 0.009f, 0.0f, 0.004f, fv, rv, US_MAT_LEAF, 0.6f, 2);
 		}
 	}
