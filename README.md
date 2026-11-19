@@ -21,7 +21,7 @@ settle. Nothing ever freezes: in silence the world keeps breathing.
 | Storm Front | the cloud decks drop and heave, the rain gusts | lightning inside the clouds; built-up storms fork to the ground | rain glints and splashes | gathers and lowers the clouds; quiet breaks them up |
 | Pond | a lily pad dips, a ring and a sweep of light cross the pond | the frog leaps with a splash, a dragonfly darts | sun glints, a water strider strokes | light on the water; quiet leaves it glassy |
 | Fireflies | a flash wave rolls through the swarm, which falls into step | a cluster bursts into sparks | far fireflies twinkle on the treeline | how many glow and how brightly |
-| Mycelium | the cords throb and nutrient pulses race out | the web shudders, mushrooms puff spores | growing tips glint, springtails hop | the whole network glows and grows |
+| Mycelium | the nutrient current swells along the cords and packets ride it out from the spores; ferns and caps lean in the gust | a shiver spreads through the web from a fruiting body, ripe caps puff spores | glints travel through the growing tips and moss capsules, springtails hop | the whole network glows and grows, the current runs faster |
 | Murmuration | the flock flinches inward and rebounds | the ribbon tears and birds peel off | wing glints along the edges | the flock grows broader and brighter |
 | Tide | a wave runs up the beach | spray bursts off the rocks, the lighthouse beam sweeps | the moon path glitters, foam fizzes | swell height and moonlight |
 | Pollen & Seeds | a puff strips a ring of seeds from a clock | a gust shatters another clock and curls the seed stream | seed tips glint | how many seeds are in the air, and the light |
