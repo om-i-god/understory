@@ -6,15 +6,17 @@ Living, generative, nature-inspired visuals for OBS that listen to your music.
 
 Understory adds a video source to OBS. Point it at any audio (Desktop Audio, a mic, a media source)
 and it grows a small world on screen that plays along with your music. It hears the kick, the snare and
-the hi-hats separately, and each scene answers each one in its own way: the kick lands, the snare
-breaks, the hats glint. Loud passages fill the world with light and life, quiet ones let it dim and
-settle. Nothing ever freezes: in silence the world keeps breathing.
+the hi-hats separately and feeds them into the world the way wind moves grass or a current moves
+water: the kick sends gusts and surges rolling across the scene, the snare a flutter, the hats a
+glint, and the motion builds, carries and eases off rather than jumping on each hit. Loud passages
+fill the world with light and life, quiet ones let it settle. Nothing ever freezes: in silence the
+world keeps breathing.
 
 ## Scenes
 
 | Scene | Kick | Snare | Hats | Loudness |
 |---|---|---|---|---|
-| Meadow | every stem bows together, flower heads swell | flowers twitch and burst pollen, the dandelion lets its seeds go | dew glints on the grass tips | opens the flowers, brightens the meadow |
+| Meadow | a gust front rolls across the slope and the grass, flowers and hedgerow lean in a travelling wave; seed heads let go | a flutter runs through the sward, a puff of pollen drifts off | dew and leaf edges glint | opens the flowers, brightens the meadow, the sway grows |
 | Wind | a gust wave rolls across the field, the tree shudders | seeds and petals tear off, birds startle out of the grass | sparkle on the grass tips | sets the wind and burns off the cloud shadows |
 | River | a current front rolls down the reach and the willows, reeds and ferns lean with it; a trout may leap | the leaves flutter and drops ring the margins, a trout rises, the ducks startle | sun glitter on the ripples | brightens the water; quiet leaves it dark and glassy |
 | Rain | the rain slants harder and the grass, reeds and willow bow in a rolling gust; heavy drops ring the puddles | the grass and reeds shiver, spray crowns rise off the meadow, the frog leaps | the drizzle and wet stones glint, a bead drips off the willow | lightens and weighs down the sky, heavier rain; the swell opens a break in the clouds |
@@ -29,7 +31,7 @@ settle. Nothing ever freezes: in silence the world keeps breathing.
 | Aurora | the curtains billow in a wave that runs along them, light swells out along the folds, the shore's spruces lean | the pink fringe blazes, the curtains stretch and a slow fold sways in | a drifting scatter of rays flares, stars and rime glint | curtain height and brightness |
 | Snowfall | a gust front bends the forest and drives the snow, a laden bough sheds its snow and springs back up | a shiver runs through the boughs, a flurry whirls across the clearing; a strong crack sends the owl off | flakes, snow crystals and bough snow catch the light | heavier, swirling snowfall; moonlight breaks through onto the clearing |
 | Dunes | a gust front rolls across the dunes: spindrift streams off the crests, the grass and palms bow, an avalanche slides | the ripples crawl and the sand lifts; now and then a dust devil spins up | sand grains glitter on the lit faces, stars swell | more sand streams off the crests, the light and the bloom brighten |
-| Deep Sea | every jellyfish bell contracts and they surge upward together | a shockwave of bioluminescent plankton bursts outward | comb-jelly rainbows ripple, marine snow sparkles | how much of the abyss lights up |
+| Deep Sea | a surge rolls through the water: the bells pulse deeper and their glow travels from jelly to jelly, the sea pens and anemones lean | a soft ring of bioluminescence spreads, the lanternfish school flinches |  comb-jelly rainbows ripple, marine snow sparkles | how much of the abyss lights up |
 | Misty Valley | a gust front rolls through the forest crowns, bamboo and reeds, the waterfall swells and mist rolls out along the valley floor | leaves and needles flutter, the old pine sheds needles, a crane lifts off the shallows | spray and dew twinkle, glitter runs down the river | the mist lifts to reveal the far peaks, the light warms, fireflies glow over the shallows |
 
 Every place is inhabited, and its creatures answer the music too: a heron strikes on the snare in the marsh, pond and
