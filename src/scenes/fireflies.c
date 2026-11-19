@@ -2011,7 +2011,7 @@ static void willow(st_t *st, us_canvas *c, float A, float t, float dens, float w
 	const float X0 = A - 0.03f, X1 = A - 0.44f;
 #define CROWN_Y(u) (0.17f - 0.13f * sinf((u) * US_PI * 0.62f) + 0.07f * (u) * (u))
 	/* the curtain first (the crown covers the strands' roots) */
-	int nstr = (int)(40 + 36 * dens);
+	int nstr = (int)(28 + 24 * dens);
 	enum { NK = 8 };
 	for (int sI = 0; sI < nstr; sI++) {
 		uint32_t h = hsh(sI * 104729u + 3u);
@@ -2975,9 +2975,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	float bank_rim = (ctx->crisp ? 0.3f : 0.13f) * (1.0f - 0.4f * day) + 0.12f * st->glow + 0.08f * LV;
 	moss_bank(st, c, A, dens, 0.008f, bank_rim * 1.1f, wind);
 	if (winter < 0.85f)
-		sward(st, c, A, shore_at, 0.012f, 0.0f, 1.0f, (int)(70 + 40 * dens), 0.035f * (1.0f - 0.5f * winter), 0.03f, 0.007f,
+		sward(st, c, A, shore_at, 0.012f, 0.0f, 1.0f, (int)(48 + 28 * dens), 0.035f * (1.0f - 0.5f * winter), 0.03f, 0.007f,
 		      bank_rim, !ctx->crisp, 0x9e37u, wind, 1.0f);
-	int nfern = winter < 0.75f ? (int)(4 + 7 * dens) : 0;
+	int nfern = winter < 0.75f ? (int)(3 + 5 * dens) : 0;
 	for (int k = 0; k < nfern; k += 2) {
 		uint32_t h = hsh(k * 40503u + 991u);
 		float xf = 0.14f + 0.84f * hf(h), dd = 0.15f + 0.4f * hf(h + 1);
@@ -3082,7 +3082,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 
 	/* in front: ferns and two more bands of grass stepping down to the bottom edge */
 	if (winter < 0.85f)
-		sward(st, c, A, shore_at, 0.085f, 0.0f, 1.0f, (int)(80 + 50 * dens), 0.05f * (1.0f - 0.5f * winter), 0.04f, 0.006f,
+		sward(st, c, A, shore_at, 0.085f, 0.0f, 1.0f, (int)(56 + 34 * dens), 0.05f * (1.0f - 0.5f * winter), 0.04f, 0.006f,
 		      bank_rim * 0.9f, !ctx->crisp, 0x7f4au, wind, 1.0f);
 	for (int k = 1; k < nfern; k += 2) {
 		uint32_t h = hsh(k * 40503u + 991u);
@@ -3091,7 +3091,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		     h, ctx->crisp ? 0.1f : 0.006f, bank_rim * 1.4f, !ctx->crisp, wind);
 	}
 	if (winter < 0.85f)
-		sward(st, c, A, shore_at, 0.165f, 0.0f, 1.0f, (int)(70 + 40 * dens), 0.06f * (1.0f - 0.5f * winter), 0.05f, 0.005f,
+		sward(st, c, A, shore_at, 0.165f, 0.0f, 1.0f, (int)(48 + 28 * dens), 0.06f * (1.0f - 0.5f * winter), 0.05f, 0.005f,
 		      bank_rim * 0.9f, !ctx->crisp, 0x3c6eu, wind, 1.0f);
 
 	/* the near swarm: big soft fireflies in front of the grass, and the new ones lifting out of it */
