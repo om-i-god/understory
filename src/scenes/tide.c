@@ -1,37 +1,46 @@
 /* Understory scene: Tide — a moonlit shoreline at a low angle.
  *
- * Composition: a wide beach in the foreground, a calm open sea above it, a headland with a red-and-white
- * lighthouse across the bay, the moon and its glitter path. Under the lines lies a ground-plane tone (the sea
- * glowing toward the horizon and under the moon, dark wet sand holding the moon, pale dry sand sinking into
- * shadow toward the viewer) — two coarse fields in Ink, solid areas through an ordered dither in Pixel.
+ * Composition: a wide beach in the foreground framed by dune banks deep in marram, a calm open sea above it,
+ * a grassy headland across the bay with a sea stack standing off its tip, the moon and its glitter path.
+ * Under the lines lies a ground-plane tone (the sea glowing toward the horizon and under the moon, dark wet
+ * sand holding the moon, pale dry sand sinking into shadow toward the viewer) — two coarse fields in Ink,
+ * solid areas through an ordered dither in Pixel.
  * The sea is a height field drawn near -> far with hidden-line removal: a few perspective swell lines
  * (denser toward the horizon, broken into long strokes) and the waves themselves, so incoming swells rise
  * as 3D humps that hide the water behind them. Perspective: y = HORIZON + K/z, a height h lifts by K*h/z.
  * Each wave is born far out as a low hump, grows and steepens as it shoals (speed ~ depth, so it slows
  * near shore): a moonlit crest over a face hatched in fine vertical strokes. It breaks (bigger waves break
  * farther out) and the break peels along the crest from one point, a lip curling over at the peel; behind
- * it a wall of whitewater billows and tumbles down the face, foam trailing on the water it passed. Then it
+ * it a wall of whitewater builds and tumbles down the face, foam trailing on the water it passed. Then it
  * runs up the sand as a lacy swash front, stalls, slides back and leaves a wet band that slowly dries.
  * At night the moon (phase from the world's season clock, position from the time of day) lays a twinkling
  * glitter path; by day the sun.
  * Above: the Milky Way, a haloed moon, banks of cumulus lit on the moon's side, horizon haze. On the beach:
- * long ripple marks catching the moonlight, shells and pebbles, a driftwood log, and marram grass on the
- * dunes framing the foreground corners, combed by the wind. Small lives: a rock outcrop at the waterline with
- * rock pools at its foot, the lighthouse sweeping its beam, sandpipers sprinting ahead of each
- * uprush and probing the wet sand behind the backwash, ghost crabs scuttling sideways on the dry sand.
+ * long ripple marks catching the moonlight, shells and pebbles, wrack, a driftwood log. Lush: marram
+ * tussocks stepping down the dune banks with sea holly and evening primrose among them, thrift and grass on
+ * the headland's crown and the stack's top, a kelp bed floating beyond the rock (fronds riding the swell),
+ * wrack draped over the rock's flanks, weed fringing the rock pools. Ink: dense growth is dark-filled with a
+ * fine lit rim. Small lives (solid-bodied): a grey seal and herring gulls on the rock, sandpipers working the
+ * wash line, ghost crabs on the dry sand.
  *
- * Audio: each drum has its own answer. Kick -> a wave breaks on the shore: the water just off the beach heaves
- *        and lights up, the wet sand flashes, and a tongue of whitewater races up the sand (a harder kick
- *        breaks along more of the beach and runs farther), stalls and soaks in, wetting the sand. Snare -> the shore break bursts white and throws spray
- *        plumes, a breaker bursts on the rocks (spray fan, drips ringing the rock pools), the lighthouse lamp
- *        flares and its beam sweeps a pale swath across the swells. Hats -> the moon path glitters (glints
- *        re-roll and flare) and foam fizzes along the water's edge. Loudness lights the water (louder = brighter
- *        sea, foam and moon path; quiet sinks to a dim flat calm with small lapping) and stirs the chop; phrase
- *        loudness + a slow ~50 s set rhythm -> wave size, how often they come, how far up the beach the tide
- *        sits. Sub lifts the long ground swell; mids make the moon path shimmer and widen; highs -> foam +
- *        spindrift; air -> the swash sheet fizzes; single bands set individual ghost crabs scuttling; stereo
- *        width is the wind in the marram; centroid clears the sky (moon halo, Milky Way). Silence = small lapping
- *        waves still rolling in, the beam still turning, birds still working the wash line, crabs darting.
+ * Audio, flowing (the core flow springs; drum hits only spawn things):
+ *   gust (kick + low end) -> a front that rolls along the shore: the swell heaves off the beach and lights up,
+ *        the dune grass, thrift, rock weed and kelp bow over as it passes, the foam rides up the stack's foot,
+ *        the gulls beat harder. A kick spawns a run-up: a tongue of whitewater rises up the sand (a harder
+ *        kick runs farther), stalls and soaks in.
+ *   ripple (snare + mids) -> a moonlit cat's-paw of wind-ripples drifts across the swells, a wave runs down
+ *        every weed frond, the grass flutters, the moon shimmers up the stack's face. A snare spawns spray
+ *        plumes off the shore break, a sea bursting on the rock and up the stack, drip rings in the rock
+ *        pools; a hard one startles the gulls, the seal, the sandpipers and the crabs.
+ *   shimmer (hats + air) -> the moon path twinkles (each glint on its own clock), foam fizzes along the edge,
+ *        the kelp and the flowers glint, the rock pools wink.
+ *   Loudness lights the water (louder = brighter sea, foam and moon path; quiet sinks to a dim flat calm with
+ *   small lapping) and stirs the chop; phrase loudness + a slow ~50 s set rhythm -> wave size, how often they
+ *   come, how far up the beach the tide sits. Sub lifts the long ground swell; mids widen the moon path;
+ *   highs -> spindrift; air -> the swash sheet fizzes; single bands set individual ghost crabs scuttling;
+ *   stereo width adds to the breeze in the marram; centroid clears the sky (moon halo, Milky Way). Silence =
+ *   small lapping waves still rolling in, the grass and kelp still breathing, birds still working the wash
+ *   line, crabs darting.
  * World: reads water_level (tide height = where the shoreline sits), daylight/day_phase (moon/sun),
  *        season (moon phase), storm_charge (storms elsewhere -> bigger, more frequent surf), wind.
  */
@@ -47,18 +56,19 @@
 #define N_STARS 520 /* scattered + the Milky Way band */
 #define N_CLOUDS 5
 #define N_SHELLS 46
-#define N_DUNE 70  /* marram grass blades framing the foreground corners */
+#define N_DUNE 110  /* marram grass blades framing the foreground corners */
 #define FLW 128 /* ground-plane tone grid (ink) */
 #define FLH 72
 #define TW 192 /* per-column crest tables */
 #define LXN 176 /* sand lace grid: columns x rows (shore -> reach) */
 #define LZN 24
-#define MAX_GLINT 260
+#define MAX_GLINT 360
 #define RKN 64     /* rock outcrop profile samples */
 #define N_BIRDS 5  /* sandpipers working the wash line */
 #define N_CRABS 3  /* ghost crabs on the dry sand */
 #define N_GULLS 4  /* herring gulls: standing on the rock, or wheeling over the bay */
 #define N_KELP 9   /* wrack: kelp and bladderwrack stranded along the high-water line */
+#define N_KB 48    /* kelp fronds floating in the bed beyond the rock */
 #define NT 64      /* tileable noise table for per-pixel pixel-art textures (clouds, rock) */
 
 #define HOR 0.34f /* horizon y */
@@ -131,17 +141,23 @@ typedef struct {
 	float sub_env, mid_env, air_env, width_env, cent_env, gs_t, gl_t;
 	float crash, crash_k, crash_age, crash_n;
 	int crash_spawn; /* spray particles owed by a fresh crash */
-	/* a rock outcrop at the waterline (kicks break on it) and a far headland with a lighthouse */
+	/* a rock outcrop at the waterline (waves break on it) and a far headland */
 	int rk_side;
 	float rk_x, rk_w, rk_h, rk_z, rk_prof[RKN + 1];
-	float hd_prof[RKN + 1], lh_ph;
+	float hd_prof[RKN + 1];
+	float sk_x, sk_w, sk_h, sk_prof[RKN + 1]; /* the sea stack standing off the headland's tip */
+	float kb_x[N_KB], kb_z[N_KB], kb_a[N_KB], kb_l[N_KB], kb_p[N_KB]; /* kelp: world X, depth, heading, length, phase */
 	float edge_z[NX]; /* where the water's edge is right now, per column */
 	float bd_x[N_BIRDS], bd_z[N_BIRDS], bd_dir[N_BIRDS], bd_leg[N_BIRDS], bd_hop[N_BIRDS], bd_peck[N_BIRDS], bd_turn[N_BIRDS];
 	float cr_x[N_CRABS], cr_z[N_CRABS], cr_dir[N_CRABS], cr_e[N_CRABS], cr_leg[N_CRABS], cr_idle[N_CRABS];
 	float pool_t[2];
 	float ntile[NT * NT];
 	burst_t sg[MAX_SURGE], pl[MAX_PLUME];
-	float lvl_env, lvl_slow, hat_env, snare_env, kick_env, heave, beam_sw, beam_x, beam_v;
+	float lvl_env, lvl_slow, hat_env, snare_env, kick_env, heave;
+	/* flow (core springs, read each frame): the gust lean that rolls along the shore, the ripple flutter,
+	 * the music clock as a float phase */
+	float bow, rat, drift, flw, wl, lkw; /* + the flow's strength, and how lit the waves are (follows loudness quickly) */
+	float A_; /* the aspect this frame (dune profiles are in screen units) */
 	uint32_t hat_seed;
 	/* ghost crabs' burrows: where each one bolts on a snare, and how far down it is */
 	float cr_bx[N_CRABS], cr_hide[N_CRABS], cr_wait[N_CRABS];
@@ -246,7 +262,124 @@ static float hd_top(const st_t *st, float xf)
 	int i0 = (int)ft < RKN ? (int)ft : RKN - 1;
 	return proj_y(Z_HD) - HD_H * us_lerp(st->hd_prof[i0], st->hd_prof[i0 + 1], ft - i0);
 }
-static inline float lh_xf(const st_t *st) { return st->rk_side ? HD_W * 0.8f : 1.0f - HD_W * 0.8f; }
+/* the sea stack: a pillar of rock left standing off the headland's tip, at depth Z_SK. Its top y at screen
+ * fraction xf (2 where there is no stack) */
+#define Z_SK 5.6f
+#define KELP_Z0 1.12f /* the kelp bed lies beyond the rock: from rk_z * KELP_Z0 out to rk_z * KELP_Z1 */
+#define KELP_Z1 2.3f
+static float sk_top(const st_t *st, float xf)
+{
+	float u = (xf - (st->sk_x - st->sk_w * 0.5f)) / st->sk_w;
+	if (u <= 0.0f || u >= 1.0f)
+		return 2.0f;
+	float ft = u * RKN;
+	int i0 = (int)ft < RKN ? (int)ft : RKN - 1;
+	return proj_y(Z_SK) + 0.002f - st->sk_h * us_lerp(st->sk_prof[i0], st->sk_prof[i0 + 1], ft - i0);
+}
+
+/* the gust lean at x (screen units): a front that rolls along the shore with the music clock, so grass,
+ * weed and water bow in a travelling wave rather than all at once */
+static inline float gust_at(const st_t *st, float x)
+{
+	return st->bow * (0.55f + 0.45f * sinf(x * 5.0f - st->drift * 4.0f));
+}
+
+/* an overwriting polygon fill (Ink: darker than what is behind it, hiding it; the MAX blend can only
+ * brighten). One span per row. Up to 64 vertices. */
+static void fill_poly(us_canvas *c, const float *xy, int n, float v, uint8_t mat)
+{
+	if (n < 3 || n > 64)
+		return;
+	float y0 = 1e9f, y1 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, xy[2 * i + 1]);
+		y1 = fmaxf(y1, xy[2 * i + 1]);
+	}
+	int j0 = (int)floorf(y0 * c->s), j1 = (int)ceilf(y1 * c->s);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / c->s, xs[64];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			int i2 = i + 1 == n ? 0 : i + 1;
+			float ay = xy[2 * i + 1], by = xy[2 * i2 + 1];
+			if ((ay <= yc) != (by <= yc))
+				xs[k++] = (xy[2 * i] + (yc - ay) * (xy[2 * i2] - xy[2 * i]) / (by - ay)) * c->s;
+		}
+		for (int a = 1; a < k; a++)
+			for (int b = a; b > 0 && xs[b - 1] > xs[b]; b--) {
+				float tq = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = tq;
+			}
+		for (int q = 0; q + 1 < k; q += 2) {
+			int i0 = (int)ceilf(xs[q] - 0.5f), i1 = (int)floorf(xs[q + 1] - 0.5f);
+			if (i0 < 0)
+				i0 = 0;
+			if (i1 > c->w - 1)
+				i1 = c->w - 1;
+			if (i1 < i0)
+				continue;
+			memset(c->ink + (size_t)j * c->w + i0, iv, (size_t)(i1 - i0 + 1));
+			memset(c->mat + (size_t)j * c->w + i0, mat, (size_t)(i1 - i0 + 1));
+		}
+	}
+}
+
+/* the same, but only above a horizon (occ, NS+1 samples across the width): floating kelp hidden by the
+ * nearer swells */
+static void fill_poly_occ(us_canvas *c, const float *xy, int n, float v, uint8_t mat, const float *occ, int ns, float A)
+{
+	if (n < 3 || n > 64)
+		return;
+	float y0 = 1e9f, y1 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, xy[2 * i + 1]);
+		y1 = fmaxf(y1, xy[2 * i + 1]);
+	}
+	int j0 = (int)floorf(y0 * c->s), j1 = (int)ceilf(y1 * c->s);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / c->s, xs[64];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			int i2 = i + 1 == n ? 0 : i + 1;
+			float ay = xy[2 * i + 1], by = xy[2 * i2 + 1];
+			if ((ay <= yc) != (by <= yc))
+				xs[k++] = (xy[2 * i] + (yc - ay) * (xy[2 * i2] - xy[2 * i]) / (by - ay)) * c->s;
+		}
+		for (int a = 1; a < k; a++)
+			for (int b = a; b > 0 && xs[b - 1] > xs[b]; b--) {
+				float tq = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = tq;
+			}
+		for (int q = 0; q + 1 < k; q += 2) {
+			int i0 = (int)ceilf(xs[q] - 0.5f), i1 = (int)floorf(xs[q + 1] - 0.5f);
+			if (i0 < 0)
+				i0 = 0;
+			if (i1 > c->w - 1)
+				i1 = c->w - 1;
+			for (int i = i0; i <= i1; i++) {
+				int oi = (int)((i + 0.5f) / c->s / A * ns + 0.5f);
+				if (oi > ns)
+					oi = ns;
+				if (yc >= occ[oi])
+					continue;
+				c->ink[(size_t)j * c->w + i] = iv;
+				c->mat[(size_t)j * c->w + i] = mat;
+			}
+		}
+	}
+}
 
 /* fast sine (parabolic, ~0.1% error) for the per-sample surface chop */
 static inline float fsin(float x)
@@ -264,10 +397,10 @@ static float sea_h(const st_t *st, float xf, float z, float X, float level)
 	h += (0.004f + 0.008f * level) * us_noise2(X * 0.7f + st->chop_t * 0.13f, z * 2.2f - st->chop_t * 1.5f);
 	/* ground swell: long, slow undulations from far out; the sub-bass lifts them */
 	h += (0.004f + 0.012f * st->sub_env) * fsin(z * 0.9f - st->gs_t + 0.6f * fsin(xf * 2.3f + z * 0.13f));
-	/* a kick heaves the water just off the beach: the swell lifting under the break */
+	/* the gust (kick + low end) heaves the water just off the beach: a swell that rolls along the shore */
 	if (st->heave > 1e-4f) {
 		float u = (z - st->tide_s * 1.3f) * 2.2f;
-		h += st->heave * expf(-u * u);
+		h += st->heave * expf(-u * u) * (0.55f + 0.45f * fsin(xf * 9.0f - st->drift * 4.0f));
 	}
 	float ft = us_clampf(xf, 0.0f, 1.0f) * TW;
 	int i0 = (int)ft;
@@ -355,7 +488,7 @@ static void spawn_wave(st_t *st, const us_ctx *ctx)
 	memset(wv, 0, sizeof(*wv));
 	/* sets: every ~50 s a group of bigger waves rolls through, even in silence */
 	float sets = 0.5f + 0.5f * sinf(st->t * US_TAU / 52.0f);
-	float a = 0.3f + 0.4f * st->swell_env + 0.4f * w->storm_charge + 0.2f * sets * sets + 0.12f * st->bass_env;
+	float a = 0.4f + 0.2f * st->swell_env + 0.4f * w->storm_charge + 0.2f * sets * sets + 0.12f * st->bass_env;
 	wv->amp = us_clampf(a * us_randr(r, 0.8f, 1.15f), 0.12f, 1.0f);
 	wv->z = Z_SPAWN;
 	wv->seed = us_rand(r) * 100.0f;
@@ -416,7 +549,7 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 						us_noise2(sx, sy - H) * (1 - u) * v + us_noise2(sx - W, sy - H) * u * v;
 			st->ntile[y * NT + x] *= 1.4f; /* the blend flattens contrast a little */
 		}
-	/* rock outcrop on one side at the waterline, the lighthouse headland on the far horizon opposite */
+	/* rock outcrop on one side at the waterline, the headland and its sea stack on the far horizon opposite */
 	st->rk_side = us_rand(r) < 0.5f;
 	st->rk_w = us_randr(r, 0.12f, 0.16f);
 	st->rk_x = st->rk_side ? us_randr(r, 0.8f, 0.86f) : us_randr(r, 0.14f, 0.2f);
@@ -446,6 +579,22 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 			float hu = us_smooth(0.0f, 0.06f, u);
 			st->hd_prof[k] = hu * (0.42f + 0.58f * us_smooth(0.12f, 0.75f, u) + 0.06f * us_noise2(u * 5.0f, 9.3f)) + 0.03f * us_noise2(u * 19.0f, 1.7f) * hu;
 		}
+		/* the sea stack off the headland's tip: a sheer pillar with a ragged, grassy top and a low stump
+		 * of rock beside it on the seaward side (u runs seaward when the headland is on the left) */
+		float sd = us_randr(r, -1.0f, 1.0f);
+		for (int k = 0; k <= RKN; k++) {
+			float u = (float)k / RKN, us_ = st->rk_side ? u : 1.0f - u;
+			/* a tapering pillar with ledges down its flanks and a sloping, ragged crown */
+			float dd = fabsf((us_ - 0.34f) / 0.32f);
+			float pil = dd < 1.0f ? powf(1.0f - powf(dd, 2.4f), 0.55f) : 0.0f;
+			pil *= 1.0f + 0.07f * us_noise2(us_ * 13.0f + sd, 5.3f) * us_smooth(0.3f, 0.9f, dd);
+			float top = 0.92f + 0.05f * us_noise2(us_ * 7.0f + sd, 3.1f) + 0.03f * us_noise2(us_ * 29.0f, sd) + 0.08f * (0.34f - us_);
+			float stump = 0.3f * us_smooth(0.6f, 0.7f, us_) * us_smooth(0.98f, 0.86f, us_) * (1.0f + 0.2f * us_noise2(us_ * 15.0f, 2.0f));
+			st->sk_prof[k] = fmaxf(pil * top, stump);
+		}
+		st->sk_w = 0.075f;
+		st->sk_h = 0.105f;
+		st->sk_x = st->rk_side ? HD_W + 0.035f : 1.0f - HD_W - 0.035f;
 	}
 	for (int i = 0; i < N_BIRDS; i++) {
 		st->bd_x[i] = us_randr(r, 0.3f, 0.7f);
@@ -492,6 +641,24 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 			if (fabsf(st->gu_u[i] - bu) < 0.15f)
 				st->gu_u[i] = us_clampf(bu + (st->gu_u[i] < bu ? -0.15f : 0.15f) - 0.03f * i, 0.12f, 0.88f);
 	}
+	/* the kelp bed: most of it around the rock, a loose raft drifting across the bay */
+	for (int i = 0; i < N_KB; i++) {
+		if (i % 3) { /* each float carries three blades fanning out from it */
+			int g = i - i % 3;
+			st->kb_z[i] = st->kb_z[g], st->kb_x[i] = st->kb_x[g];
+			st->kb_a[i] = st->kb_a[g] + (i % 3 == 1 ? 0.5f : -0.45f) + us_randr(lr, -0.15f, 0.15f);
+			st->kb_l[i] = st->kb_l[g] * us_randr(lr, 0.6f, 0.95f);
+			st->kb_p[i] = st->kb_p[g] + us_randr(lr, 0.5f, 1.5f);
+			continue;
+		}
+		float zf = us_rand(lr);
+		st->kb_z[i] = st->rk_z * (KELP_Z0 + (KELP_Z1 - KELP_Z0) * zf * zf + 0.02f);
+		float cx = i % 4 == 3 ? us_randr(lr, 0.25f, 0.75f) : st->rk_x - (st->rk_side ? 1.0f : -1.0f) * us_randr(lr, -0.1f, 0.32f);
+		st->kb_x[i] = (us_clampf(cx, 0.03f, 0.97f) - 0.5f) * 1.78f * st->kb_z[i] / KP;
+		st->kb_a[i] = us_randr(lr, -0.5f, 0.5f) + (us_rand(lr) < 0.5f ? 0.0f : US_PI);
+		st->kb_l[i] = us_randr(lr, 0.7f, 1.5f);
+		st->kb_p[i] = us_rand(lr) * US_TAU;
+	}
 	/* wrack stranded along the high-water line */
 	for (int i = 0; i < N_KELP; i++) {
 		st->kp_x[i] = 0.08f + 0.84f * (i + us_randr(lr, 0.1f, 0.9f)) / N_KELP;
@@ -529,7 +696,7 @@ static float plane_tone(const st_t *st, const float *ysh, const float *ywt, cons
 	float ct = fc - col;
 	float ys = us_lerp(ysh[col], ysh[c1], ct), yw = us_lerp(ywt[col], ywt[c1], ct), wa = us_lerp(wab[col], wab[c1], ct);
 	*m = US_MAT_EARTH;
-	if (y <= HOR || (y < proj_y(Z_HD) && y > hd_top(st, xf)))
+	if (y <= HOR || (y < proj_y(Z_HD) && y > hd_top(st, xf)) || (y < proj_y(Z_SK) + 0.002f && y > sk_top(st, xf)))
 		return 0.0f;
 	if (rock_prof(st, xf) > 0.0f && y > rock_top(st, xf) && y < rock_base(st))
 		return 0.0f;
@@ -540,12 +707,12 @@ static float plane_tone(const st_t *st, const float *ysh, const float *ywt, cons
 		float v = (0.045f + 0.06f * (1.0f - d) * (1.0f - d)) * pl + 0.06f * st->lvl_slow;
 		float gw = 0.012f + 0.3f * (y - HOR);
 		v += 0.13f * bv * expf(-dm * dm / (gw * gw)) * pl;
-		/* a kick: the shore break lights the water just off the beach */
+		/* the gust: the swell lifting off the beach catches the light */
 		v += 0.2f * st->kick_env * us_smooth(0.5f, 1.0f, d);
-		/* a snare: the lighthouse beam sweeps a pale swath across the water */
-		if (st->beam_v > 0.02f) {
-			float bw = 0.05f + 0.5f * (y - HOR), dx = (x - st->beam_x) / bw;
-			v += 0.2f * st->beam_v * expf(-dx * dx);
+		/* the ripple (snare + mids): a cat's-paw of moonlit wind-ripples drifting across the water */
+		if (st->snare_env > 0.02f) {
+			float bw = 0.06f + 0.6f * (y - HOR), dx = (x - (0.5f + 0.42f * sinf(st->drift * 0.3f)) * A) / bw;
+			v += 0.12f * st->snare_env * expf(-dx * dx) * pl;
 		}
 		*m = US_MAT_WATER;
 		return v;
@@ -555,7 +722,7 @@ static float plane_tone(const st_t *st, const float *ysh, const float *ywt, cons
 		/* wet sand: dark glass with the moon in it */
 		float gw = 0.05f + 0.12f * sd;
 		*m = US_MAT_WATER;
-		return 0.04f + 0.14f * bv * expf(-dm * dm / (gw * gw)) * wa * pl + 0.12f * st->kick_env;
+		return (0.04f + 0.14f * bv * expf(-dm * dm / (gw * gw)) * wa * pl) * (0.35f + 0.65f * us_sat(st->lkw)) + 0.12f * st->kick_env;
 	}
 	/* dry sand: pale under the moon near the water, sinking into shadow toward the viewer */
 	return (0.1f - 0.05f * sd + 0.02f * bv) * (0.55f + 0.5f * pl) + 0.03f * st->lvl_slow;
@@ -574,7 +741,8 @@ static void draw_wave(st_t *st, const us_ctx *ctx, us_canvas *c, int wi, int ns,
 	int brk = wv->state == BREAK;
 	float xp = brk ? wv->xp0 + wv->pd * (0.05f + 0.1f * wv->amp) * wv->brk_age : -9.0f;
 	float wf = brk ? us_sat(wv->foam * 1.2f) : 0.0f;
-	float pl = 0.5f + 0.6f * lk;
+	/* lk here is the waves' light; the crest fades as it runs into the swash (no line vanishing at once) */
+	float pl = (0.25f + 0.85f * lk) * us_smooth(st->tide_s * 1.02f, st->tide_s * 1.3f, wv->z);
 	for (int i = 0; i <= ns; i++) {
 		float xf = (float)i / ns, ft = xf * TW;
 		int k0 = (int)ft < TW ? (int)ft : TW - 1;
@@ -774,6 +942,17 @@ static inline void ln(us_canvas *c, float x0, float y0, float x1, float y1, floa
 		wu_line(c, x0, y0, x1, y1, v, mat);
 }
 
+/* a small dark-filled disc (a head, a body): an overwriting 12-gon */
+static void fill_circle(us_canvas *c, float x, float y, float rx, float ry, float v, uint8_t mat)
+{
+	float p[24];
+	for (int k = 0; k < 12; k++) {
+		float an = US_TAU * k / 12.0f;
+		p[2 * k] = x + cosf(an) * rx, p[2 * k + 1] = y + sinf(an) * ry;
+	}
+	fill_poly(c, p, 12, v, mat);
+}
+
 /* tiny hand-placed sprites for the pixel looks (a few pixels must still read as a gull or a seal):
  * rows of characters, anchored at (ax, ay) in sprite pixels, mirrored when facing left. Each character is a
  * shade of the creature (bright / mid / dark), its bill, or empty */
@@ -827,6 +1006,7 @@ static void gull_stand(us_canvas *c, float x, float y, float D, float L, float h
 	float bp[] = {x + D * L * 0.32f, y - L * 0.62f, x + D * L * 0.38f, y - L * 0.45f, x + D * L * 0.2f, y - L * 0.28f,
 		      x - D * L * 0.2f, y - L * 0.27f, x - D * L * 0.55f, y - L * 0.38f, x - D * L * 0.85f, y - L * 0.5f,
 		      x - D * L * 0.4f, y - L * 0.62f, x + D * L * 0.05f, y - L * 0.66f, x + D * L * 0.32f, y - L * 0.62f};
+	fill_poly(c, bp, 8, 0.05f, US_MAT_ACCENT); /* a solid body: it hides the rock and sea behind it */
 	for (int k = 0; k < 8; k++)
 		ln(c, bp[2 * k], bp[2 * k + 1], bp[2 * k + 2], bp[2 * k + 3], v, US_MAT_ACCENT);
 	/* the folded wing's edge, the black tips */
@@ -834,6 +1014,12 @@ static void gull_stand(us_canvas *c, float x, float y, float D, float L, float h
 	ln(c, x - D * L * 0.5f, y - L * 0.48f, x - D * L * 0.85f, y - L * 0.5f, v * 0.3f, US_MAT_EARTH);
 	/* head and neck */
 	float hx = x + D * L * (0.4f - 0.15f * call), hy = y - L * (0.82f + 0.12f * call);
+	{
+		float nk[] = {x + D * L * 0.32f, y - L * 0.62f, hx - D * L * 0.05f, hy + L * 0.1f, hx - D * L * 0.12f, hy + L * 0.05f,
+			      x + D * L * 0.05f, y - L * 0.66f};
+		fill_poly(c, nk, 4, 0.05f, US_MAT_ACCENT);
+		fill_circle(c, hx, hy, L * 0.12f, L * 0.12f, 0.05f, US_MAT_ACCENT);
+	}
 	ln(c, x + D * L * 0.32f, y - L * 0.62f, hx - D * L * 0.05f, hy + L * 0.1f, v, US_MAT_ACCENT);
 	ln(c, x + D * L * 0.05f, y - L * 0.66f, hx - D * L * 0.12f, hy + L * 0.05f, v * 0.8f, US_MAT_ACCENT);
 	us_ring(c, hx, hy, L * 0.12f, 0.0011f, v, US_MAT_ACCENT);
@@ -870,6 +1056,12 @@ static void gull_fly(us_canvas *c, float x, float y, float D, float S, float f, 
 		return;
 	}
 	float wy = -S * (0.12f + 0.2f * up), ty = S * (0.05f - 0.32f * up) + S * 0.04f * (1.0f - flap);
+	for (int sd = -1; sd <= 1; sd += 2) { /* solid wings: the arm broad at the root, the hand tapering */
+		float wx = x + sd * S * 0.2f, tx = x + sd * S * (0.48f - 0.06f * fabsf(up));
+		float wp[] = {x, y - S * 0.02f, wx, y + wy, tx, y + ty, wx - sd * S * 0.02f, y + wy + S * 0.07f, x, y + S * 0.05f};
+		fill_poly(c, wp, 5, 0.05f, US_MAT_ACCENT);
+	}
+	fill_circle(c, x, y + S * 0.015f, S * 0.12f, S * 0.04f, 0.05f, US_MAT_ACCENT);
 	for (int sd = -1; sd <= 1; sd += 2) {
 		float wx = x + sd * S * 0.2f, tx = x + sd * S * (0.48f - 0.06f * fabsf(up));
 		ln(c, x + sd * S * 0.03f, y, wx, y + wy, v, US_MAT_ACCENT);
@@ -882,6 +1074,178 @@ static void gull_fly(us_canvas *c, float x, float y, float D, float S, float f, 
 		us_point(c, x + D * S * 0.12f, y - S * 0.015f, S * 0.035f, v, US_MAT_ACCENT);
 }
 
+/* ---- the kelp bed: fronds floating at the surface beyond the rock, riding the swell; each one ripples in
+ * a wave that runs along it, and the gust streams the whole bed along the shore. Ink: dark-filled ribbons
+ * with a moonlit edge, glints on the shimmer; hidden by nearer swells (occ_k). ---- */
+static void kelp_bed(st_t *st, const us_ctx *ctx, us_canvas *c, float body_x, float body_v, float lk, float zlo, float zhi, int ns)
+{
+	float A = ctx->aspect;
+	int crisp = ctx->crisp;
+	float *occ = st->occ;
+	int n = (int)(N_KB * (0.45f + 0.55f * ctx->p->density));
+	for (int i = 0; i < n; i++) {
+		enum { SG = 10 };
+		float z0 = st->kb_z[i], L = st->kb_l[i], ca = cosf(st->kb_a[i]), sa = sinf(st->kb_a[i]);
+		if (z0 < zlo || z0 >= zhi)
+			continue;
+		float xb = st->kb_x[i] * KP / (A * z0) * A + 0.5f * A;
+		/* the surge streams the fronds downstream (along the shore) in the gust front; a wave runs along
+		 * each one with the music clock, livelier with the ripple */
+		float stream = 2.2f * gust_at(st, xb), amp = 0.03f + 0.2f * st->flw + 0.12f * st->snare_env;
+		float le[2 * (SG + 1)], ri[2 * (SG + 1)], poly[2 * 2 * (SG + 1)];
+		int vis = 0;
+		for (int k = 0; k <= SG; k++) {
+			float s = (float)k / SG;
+			float wv = amp * L * sinf(s * 7.0f - st->drift * 3.2f + st->kb_p[i]) * s;
+			float X = st->kb_x[i] + ca * s * L - sa * wv + stream * s * s * L;
+			float z = z0 + (sa * s * L + ca * wv) * 0.35f; /* lies on the water: depth foreshortens */
+			/* a broad ruffled blade: wide in the middle, the edge crimped */
+			float wd = (0.16f + 0.05f * sinf(s * 17.0f + i + st->drift * 2.0f)) * sinf(US_PI * (0.12f + 0.88f * s)) * (0.8f + 0.3f * L);
+			float xf = X * KP / (A * z) + 0.5f;
+			float hh = sea_h(st, us_clampf(xf, 0.0f, 1.0f), z, X, st->lvl_env);
+			float y = proj_y(z) - KP * hh / z;
+			float dy = KP * wd * 1.2f / (z * z) + 0.0022f; /* the blade's width, foreshortened lying on the water */
+			le[2 * k] = xf * A, le[2 * k + 1] = y - dy;
+			ri[2 * k] = xf * A, ri[2 * k + 1] = y + dy * 0.6f;
+			int oi = (int)us_clampf(xf * ns + 0.5f, 0, ns);
+			vis |= y < occ[oi];
+		}
+		if (!vis)
+			continue;
+		for (int k = 0; k <= SG; k++) {
+			poly[2 * k] = le[2 * k], poly[2 * k + 1] = le[2 * k + 1];
+			poly[2 * (2 * SG + 1 - k)] = ri[2 * k], poly[2 * (2 * SG + 1 - k) + 1] = ri[2 * k + 1];
+		}
+		float near = KP / z0;
+		fill_poly_occ(c, poly, 2 * (SG + 1), crisp ? 0.17f : 0.025f, US_MAT_LEAF, occ, ns, A);
+		/* the moonlit upper edge; glints where the wet blade catches the moon, with the shimmer */
+		float rv = (crisp ? 0.62f : 0.22f + 0.2f * near) * (0.6f + 0.5f * lk);
+		for (int k = 1; k <= SG; k++) {
+			float x0 = le[2 * k - 2], y0 = le[2 * k - 1], x1 = le[2 * k], y1 = le[2 * k + 1];
+			int oi = (int)us_clampf(x1 / A * ns + 0.5f, 0, ns);
+			if (y1 >= occ[oi])
+				continue;
+			float moon = body_x >= 0 ? body_v * expf(-(x1 - body_x) * (x1 - body_x) / (0.08f * A * A)) : 0.0f;
+			float gl = st->hat_env * (0.5f + 0.5f * sinf(k * 2.3f + i * 1.7f + st->drift * 5.0f));
+			float v = us_sat(rv * (1.0f + 0.8f * moon) + 0.35f * gl * (0.4f + moon));
+			if (crisp)
+				us_line(c, x0, y0, x1, y1, 1.0f / c->s, v, gl > 0.4f ? US_MAT_LIGHT : US_MAT_LEAF);
+			else
+				wu_line(c, x0, y0, x1, y1, v, moon + gl > 0.6f ? US_MAT_LIGHT : US_MAT_LEAF);
+		}
+		/* the float at the stipe's head: a small round bladder holding a point of moonlight */
+		int oi = (int)us_clampf(le[0] / A * ns + 0.5f, 0, ns);
+		if (le[1] < occ[oi]) {
+			float br = 0.0025f + 0.003f * near;
+			if (!crisp)
+				us_ring(c, le[0], le[1] + br * 0.3f, br, 0.001f, rv * 1.3f, US_MAT_LEAF);
+			us_point(c, le[0] + br * 0.3f, le[1] - br * 0.2f, crisp ? 1.0f / c->s : 0.0009f, us_sat(0.3f + 0.6f * body_v + 0.3f * st->hat_env),
+				 US_MAT_LIGHT);
+		}
+		/* the frond now hides the water behind it */
+		for (int k = 1; k <= SG; k++) {
+			float xa = le[2 * k - 2], xb = le[2 * k];
+			if (xa > xb) {
+				float tq = xa;
+				xa = xb, xb = tq;
+			}
+			int i0 = (int)ceilf(xa / A * ns), i1 = (int)floorf(xb / A * ns);
+			for (int q = i0 < 0 ? 0 : i0; q <= i1 && q <= ns; q++) {
+				float ft = (q * A / ns - le[2 * k - 2]) / (le[2 * k] - le[2 * k - 2] + 1e-6f);
+				float y = us_lerp(le[2 * k - 1], le[2 * k + 1], us_sat(ft));
+				if (y < occ[q])
+					occ[q] = y;
+			}
+		}
+	}
+}
+
+/* ---- lush growth: tussock bands of grass and thrift, dark-filled with a fine lit rim ---------------- */
+
+/* where a band of growth roots: 0 the headland's crown, 1 the stack's top, 2 / 3 the left / right foreground
+ * dune banks (2 where there is none) */
+static float band_y(const st_t *st, int which, float x)
+{
+	float A = st->A_;
+	if (which == 0)
+		return fminf(hd_top(st, x / A), proj_y(Z_HD)) + 0.0015f;
+	if (which == 1)
+		return fminf(sk_top(st, x / A), proj_y(Z_SK) + 0.002f) + 0.0015f;
+	float span = which == 2 ? 0.4f * A : 0.34f * A, H = which == 2 ? 0.2f : 0.17f;
+	float u = which == 2 ? x / span : (A - x) / span;
+	if (u >= 1.0f)
+		return 2.0f;
+	u = fmaxf(u, 0.0f);
+	return 1.03f - H * (1.0f - u * u) * (0.88f + 0.12f * us_noise2(u * 5.0f, (float)which));
+}
+
+/* one row of tussocks along a band: irregular clumps of pointed blades leaning in the gust front, the
+ * blades fluttering with the ripple. Ink: the clump is filled dark (hiding what is behind) and the blade
+ * line is a lit rim. Pixel: solid dark clumps with a bright blade line. bloom > 0 scatters flower heads
+ * (thrift, sea holly) over the tips, glinting with the shimmer. */
+static void sward_band(us_canvas *c, const st_t *st, int crisp, int which, float x0, float x1, int ntip, float hgt, float yo,
+		       float cover, float fillv, float rimv, uint8_t mat, float bloom, uint32_t salt)
+{
+	enum { CH = 9 };
+	if (ntip > 200)
+		ntip = 200;
+	float glint = st->hat_env;
+	for (int c0 = 0; c0 < ntip; c0 += CH) {
+		int c1 = c0 + CH < ntip ? c0 + CH : ntip;
+		float pts[2 * 40], rim[2 * 24], fl[2 * 12];
+		int n = 0, nr = 0, nf = 0;
+		for (int k = c0; k <= c1; k++) {
+			uint32_t h = (uint32_t)(k + which * 977 + salt * 4111) * 2654435761u;
+			float u = (float)k / ntip, gx = x0 + (x1 - x0) * u, gy = band_y(st, which, gx) + yo;
+			if (gy > 1.5f)
+				gy = 1.1f;
+			float clump = 0.5f + 0.5f * us_noise2(u * 14.0f + salt * 5.0f, 7.7f + which);
+			float notch = hgt * (0.1f + 0.35f * clump * hash1((h & 0xffff) * 0.001f));
+			pts[2 * n] = gx, pts[2 * n + 1] = gy - notch, n++;
+			rim[2 * nr] = gx, rim[2 * nr + 1] = gy - notch, nr++;
+			if (k == c1)
+				break;
+			float h1 = hash1(((h >> 7) & 0xffff) * 0.0013f), h2 = hash1(((h >> 13) & 0xffff) * 0.0017f + 0.3f);
+			float um = (k + 0.25f + 0.5f * h1) / ntip;
+			float tx = x0 + (x1 - x0) * um, ty = band_y(st, which, tx) + yo;
+			if (ty > 1.5f)
+				ty = 1.1f;
+			float th = hgt * (0.3f + 1.1f * clump) * (0.55f + 0.6f * h2);
+			if (which < 2) /* thins out down to the waterline */
+				th *= us_smooth(0.0f, 0.012f, (which ? proj_y(Z_SK) : proj_y(Z_HD)) - ty);
+			/* the lean: an idle breeze, the gust front rolling across, the ripple's flutter */
+			float idle = us_noise2(tx * 1.7f - st->drift * 0.6f, which * 3.0f + salt + h1) * (0.02f + 0.5f * st->flw);
+			float lean = idle * 1.6f + gust_at(st, tx) * 2.0f + 3.0f * st->rat * (0.6f + 0.8f * h2) + (h1 - 0.5f) * 0.5f;
+			pts[2 * n] = tx + lean * th, pts[2 * n + 1] = ty - th, n++;
+			rim[2 * nr] = pts[2 * n - 2], rim[2 * nr + 1] = pts[2 * n - 1], nr++;
+			if (bloom > 0.0f && h2 > 1.0f - 0.3f * bloom && nf < 12) {
+				fl[2 * nf] = pts[2 * n - 2], fl[2 * nf + 1] = pts[2 * n - 1], nf++;
+			}
+		}
+		for (int k = c1; k >= c0 && n < 40; k -= 2) {
+			float u = (float)k / ntip, gx = x0 + (x1 - x0) * u, gy = band_y(st, which, gx) + yo;
+			pts[2 * n] = gx, pts[2 * n + 1] = (gy > 1.5f ? 1.1f : gy) + cover, n++;
+		}
+		if (n < 40 && ((c1 - c0) & 1)) {
+			float u = (float)c0 / ntip, gx = x0 + (x1 - x0) * u, gy = band_y(st, which, gx) + yo;
+			pts[2 * n] = gx, pts[2 * n + 1] = (gy > 1.5f ? 1.1f : gy) + cover, n++;
+		}
+		fill_poly(c, pts, n, fillv, mat);
+		if (crisp)
+			us_polyline(c, rim, nr, 1.0f / c->s, rimv, mat);
+		else
+			for (int k = 1; k < nr; k++)
+				wu_line(c, rim[2 * k - 2], rim[2 * k - 1], rim[2 * k], rim[2 * k + 1], rimv * ((k & 1) ? 1.0f : 0.75f), mat);
+		for (int k = 0; k < nf; k++) {
+			float fv = us_sat(0.4f + 0.3f * rimv + 0.35f * glint * hash1(k * 0.71f + fl[2 * k] * 9.0f));
+			if (crisp)
+				us_put(c, (int)(fl[2 * k] * c->s), (int)(fl[2 * k + 1] * c->s), fv, US_MAT_BLOOM);
+			else
+				us_disc(c, fl[2 * k], fl[2 * k + 1], fminf(hgt * 0.05f, 0.0026f) + 0.0006f, fv, US_MAT_BLOOM);
+		}
+	}
+}
+
 static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 {
 	st_t *st = sp;
@@ -889,23 +1253,37 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	us_world *w = ctx->w;
 	us_rng *r = &st->rng, *lr = &st->lr;
 	float dt = ctx->dt, A = ctx->aspect, dens = ctx->p->density;
+	st->A_ = A;
 	if (!st->inited) {
 		/* start from the music already playing (no slow ramp-up of the surf and the light) */
 		st->swell_env = us_sat(0.45f * a->swell + 0.6f * a->level);
-		st->lvl_slow = st->lvl_env = us_sat(a->level);
+		st->lvl_slow = st->lvl_env = st->wl = us_sat(a->level);
 		init_scene(st, ctx);
 	}
 	st->t += dt;
 	float t = st->t;
 
-	st->bass_env = us_approach(st->bass_env, us_sat(a->bass * 0.8f + a->kick * 0.5f), 0.4f, ctx->real_dt);
+	st->bass_env = us_approach(st->bass_env, us_sat(a->bass * 0.6f + (a->gust - 0.06f) * 0.7f), 0.4f, ctx->real_dt);
 	st->hi_env = us_approach(st->hi_env, us_sat(a->high + 0.7f * a->air), 0.3f, ctx->real_dt);
 	/* phrase loudness: the analyzer's slow swell blended with a smoothed level */
 	st->swell_env = us_approach(st->swell_env, us_sat(0.45f * a->swell + 0.6f * a->level), 3.0f, ctx->real_dt);
 	/* loudness: the moonlit water brightens and the chop stirs with it; quiet = flat calm */
-	st->lvl_env = us_approach(st->lvl_env, us_sat(a->level * 1.15f), 0.35f, ctx->real_dt);
+	st->lvl_env = us_approach(st->lvl_env, us_sat(a->level * 0.6f + (a->flow - 0.06f) * 0.7f), 0.35f, ctx->real_dt);
 	st->lvl_slow = us_approach(st->lvl_slow, us_sat(a->level), 0.7f, ctx->real_dt);
-	st->chop_t += dt * (0.1f + 0.2f * st->lvl_env + 0.15f * w->wind);
+	st->chop_t += dt * (0.08f + 0.35f * st->lvl_env + 0.15f * w->wind);
+	/* the flow springs: gust (kick + low end) leans the grass and weed and heaves the swell in a front that
+	 * rolls along the shore; ripple (snare + mids) flutters them; shimmer (hats + air) glints */
+	{
+		float gu = us_sat((a->gust - 0.06f) * 1.06f), ri = us_sat((a->ripple - 0.06f) * 1.06f);
+		st->drift = (float)fmod(a->drift, 10000.0);
+		st->bow = 0.25f * gu * (0.75f + 0.25f * a->gust_dir);
+		st->rat = 0.045f * ri * sinf(t * 7.0f) * (0.6f + 0.4f * sinf(t * 2.3f + 1.0f));
+		st->kick_env = gu;
+		st->snare_env = ri;
+		st->hat_env = us_sat((a->shimmer - 0.06f) * 1.3f);
+		st->flw = us_sat((a->flow - 0.06f) * 1.3f);
+		st->wl = us_approach(st->wl, us_sat(a->level * 1.1f + (a->flow - 0.06f) * 0.4f), 0.3f, ctx->real_dt);
+	}
 	/* one envelope per musical meaning: sub = ground swell, mids = the moon path, air = fizz,
 	 * width = wind in the marram, centroid = how clear the sky is */
 	float rdt = ctx->real_dt;
@@ -916,7 +1294,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	st->cent_env = us_approach(st->cent_env, us_sat(a->centroid), 2.5f, rdt);
 	st->gs_t += dt * (0.55f + 0.35f * st->sub_env);
 	/* tide: world water level + a slow tidal breath; loud phrases push the sea up the beach */
-	float tide_target = 1.6f - 0.35f * w->water_level + 0.05f * sinf(t * US_TAU / 200.0f) - 0.08f * st->swell_env;
+	float tide_target = 1.6f - 0.35f * w->water_level + 0.05f * sinf(t * US_TAU / 200.0f) - 0.04f * st->swell_env;
 	st->tide_s = us_approach(st->tide_s, tide_target, 10.0f, dt);
 	/* kick: a wave breaks on the shore and its whitewater surges up the sand (bigger kick, farther run) */
 	if (a->kick_hit) {
@@ -934,7 +1312,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		b->k = us_sat(0.3f + 0.8f * a->kick);
 		b->seed = us_rand(r) * 50.0f;
 	}
-	/* snare: spray bursts off the rocks and plumes off the shore break; the lighthouse lamp flares */
+	/* snare: spray bursts off the rocks and plumes off the shore break (spawns only) */
 	if (a->snare_hit) {
 		float k = us_sat(0.35f + 0.75f * a->snare);
 		burst_t *b = &st->pl[0];
@@ -956,25 +1334,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		st->crash_n += 1.0f;
 		st->crash_spawn = 8 + (int)(20.0f * k);
 		st->pool_t[0] = st->pool_t[1] = -0.3f; /* the spray lands in the rock pools a moment later */
-		st->beam_sw = 0.0f; /* the lighthouse beam swings down across the water */
 	}
-	st->beam_sw = fminf(st->beam_sw + rdt / 0.45f, 2.0f);
-	/* hats: the moon path glitters (glints re-roll and flare), foam fizzes */
-	if (a->hat_hit) {
-		st->gl_t = floorf(st->gl_t) + 1.0f;
-		st->hat_seed = us_rng_u32(r);
-	}
-	st->hat_env = fmaxf(a->hat, us_approach(st->hat_env, 0.0f, 0.08f, rdt));
-	st->snare_env = fmaxf(a->snare, us_approach(st->snare_env, 0.0f, 0.1f, rdt));
-	{
-		float tx = lh_xf(st) * ctx->aspect, e = us_sat(st->beam_sw);
-		e = 1.0f - (1.0f - e) * (1.0f - e);
-		st->beam_x = us_lerp(tx, ctx->aspect - tx, 0.15f + 0.7f * e);
-		st->beam_v = st->snare_env * (0.5f + 0.5f * us_sat(1.0f - ctx->w->daylight * 2.2f));
-	}
-	/* the heave: lifts on the kick and settles quickly */
-	st->kick_env = a->kick_hit ? fmaxf(st->kick_env, us_sat(0.4f + 0.7f * a->kick)) : st->kick_env * expf(-rdt / 0.06f);
-	st->heave = (ctx->crisp ? 0.06f : 0.05f) * st->kick_env;
+	/* the heave: the swell off the beach lifts with the gust and settles with it */
+	st->heave = (ctx->crisp ? 0.08f : 0.08f) * st->kick_env;
 	for (int i = 0; i < MAX_SURGE; i++)
 		if (st->sg[i].on && (st->sg[i].age += rdt) > 2.6f)
 			st->sg[i].on = 0;
@@ -990,12 +1352,15 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	float storm = w->storm_charge;
 	float foam_k = 0.35f + 0.65f * st->hi_env;
 	float lk = 0.15f + 1.0f * st->lvl_slow; /* loudness lights the water: louder = brighter sea and foam */
+	float lkw = st->lkw = 0.04f + 1.15f * st->wl * st->wl * st->wl;     /* the waves and the swash follow it quickly: quiet sinks to a dim calm */
 
 	/* ---- spawn waves on phrase-length swells ---- */
 	st->next_wave -= dt;
 	if (st->next_wave <= 0) {
 		spawn_wave(st, ctx);
-		float period = (8.5f - 3.0f * st->swell_env - 1.5f * storm) * us_randr(r, 0.8f, 1.2f);
+		/* the sets keep their own time (a wave born now lands many seconds later, so tying the count to the
+		 * music would only answer it late); the music sets their size and how brightly they break */
+		float period = (7.5f - 1.5f * storm) * us_randr(r, 0.8f, 1.2f);
 		st->next_wave = us_clampf(period, 3.5f, 11.0f);
 	}
 
@@ -1016,13 +1381,13 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				wv->hf = wv->amp * 1.1f * (0.2f + 0.8f * shoal * shoal) * grow;
 				if (wv->z < wv->zb) {
 					wv->state = BREAK;
-					wv->foam = 1.0f;
+					wv->foam = 0.0f; /* the whitewater builds as the lip pitches over */
 					wv->brk_age = 0;
 				}
 			} else {
 				wv->brk_age += dt;
 				wv->hf = wv->amp * 1.1f * expf(-wv->brk_age * 0.5f);
-				wv->foam = us_approach(wv->foam, 0.5f, 5.0f, dt);
+				wv->foam = wv->brk_age < 0.9f ? us_approach(wv->foam, 1.0f, 0.3f, dt) : us_approach(wv->foam, 0.5f, 5.0f, dt);
 			}
 			/* every sizeable wave also bursts on the rocks as it passes them (the surf breathes in silence) */
 			if (!wv->rock_hit && wv->z < st->rk_z * 1.08f) {
@@ -1349,16 +1714,18 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			}
 		}
 	}
-	/* ---- the headland across the bay, a lighthouse on it: the beam turning slowly over the sea ---- */
+	/* ---- the headland across the bay and the sea stack standing off its tip: the moon on their faces, the
+	 * swell washing white round the stack's foot (brighter in the gust), thrift and grass on their crowns
+	 * leaning in the gust front. A snare throws spray up the stack. ---- */
 	{
 		int right = !st->rk_side;
 		float hx0 = right ? (1.0f - HD_W) * A : 0.0f, hx1 = right ? A : HD_W * A;
 		float hb = proj_y(Z_HD);
-		float tx = lh_xf(st) * A; /* tower */
-		float ty = hd_top(st, lh_xf(st)) + 0.001f;
-		float th = 0.07f, tw0 = 0.0075f, tw1 = 0.0048f;
-		float lx = tx, ly = ty - th - 0.008f;
 		float lv = 0.3f + 0.1f * day + 0.1f * body_v;
+		float sx = st->sk_x * A, sw = st->sk_w * A, sb = proj_y(Z_SK) + 0.002f;
+		float sdir = body_x >= 0 ? (body_x > sx ? 1.0f : -1.0f) : 0.0f;
+		/* louder = the moon brighter on the wet rock; the ripple sends a shimmer up its face */
+		float glow = (0.35f + 0.65f * body_v) * (0.7f + 0.45f * st->lvl_slow + 0.25f * st->snare_env);
 		if (ctx->crisp) {
 			int p0 = (int)(hx0 * c->s), p1 = (int)(hx1 * c->s) + 1;
 			int yb = (int)(hb * c->s);
@@ -1374,95 +1741,101 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					put_set(c, px, py, v, US_MAT_EARTH);
 				}
 			}
-			/* the tower: white with two dark bands, a gallery and a bright lantern */
-			int tp = (int)(tx * c->s), ty0 = (int)(ty * c->s), ty1 = (int)((ty - th) * c->s);
-			for (int py = ty1; py <= ty0; py++) {
-				float f = (float)(ty0 - py) / (ty0 - ty1 + 1);
-				int hw = f < 0.5f ? 1 : 0;
-				int band = (f > 0.3f && f < 0.45f) || (f > 0.65f && f < 0.8f);
-				for (int dx = -hw - 1; dx <= hw; dx++)
-					put_set(c, tp + dx, py, band ? (dx < 0 ? 0.62f : 0.4f) : (dx < 0 ? 0.9f : 0.62f), band ? US_MAT_BLOOM : US_MAT_ACCENT);
+			/* the stack: a dark pillar, its moon side lit in a dithered band, a bright crown */
+			int q0 = (int)((sx - sw * 0.5f) * c->s), q1 = (int)((sx + sw * 0.5f) * c->s) + 1, ysb = (int)(sb * c->s);
+			for (int px = q0 < 0 ? 0 : q0; px < q1 && px < c->w; px++) {
+				float xx = (px + 0.5f) / c->s, top = sk_top(st, xx / A);
+				if (top > 1.5f)
+					continue;
+				float side = sdir * (xx - sx) / (sw * 0.5f);
+				int y0 = (int)(top * c->s);
+				for (int py = y0; py <= ysb; py++) {
+					float v = py == y0 ? (side > 0.0f ? 0.9f : 0.62f)
+							   : (side > 0.15f && bayer4(px, py) < 0.35f + 0.5f * glow ? 0.4f : 0.17f);
+					put_set(c, px, py, v, US_MAT_EARTH);
+				}
 			}
-			for (int dx = -2; dx <= 1; dx++)
-				put_set(c, tp + dx, ty1 - 1, 0.62f, US_MAT_ACCENT);
-			put_set(c, tp - 1, ty1 - 4, 0.62f, US_MAT_ACCENT);
 		} else {
-			float px = 0, py = 0;
+			/* the headland: a dark mass hiding the stars and cloud behind it, a lit rim along its top */
+			float hp[2 * 64];
+			int nh = 0;
 			for (int k = 0; k <= 60; k++) {
-				float x = hx0 + (hx1 - hx0) * k / 60.0f, y = fminf(hd_top(st, x / A), hb);
-				if (k)
-					wu_line(c, px, py, x, y, lv, US_MAT_EARTH);
+				float x = hx0 + (hx1 - hx0) * k / 60.0f;
+				hp[2 * nh] = x, hp[2 * nh + 1] = fminf(hd_top(st, x / A), hb + 0.001f);
+				nh++;
+			}
+			hp[2 * nh] = hx1, hp[2 * nh + 1] = hb + 0.002f, nh++;
+			hp[2 * nh] = hx0, hp[2 * nh + 1] = hb + 0.002f, nh++;
+			fill_poly(c, hp, nh, 0.035f, US_MAT_EARTH);
+			for (int k = 1; k <= 60; k++) {
+				float x = hp[2 * k], y = hp[2 * k + 1];
+				wu_line(c, hp[2 * k - 2], hp[2 * k - 1], x, y, lv, US_MAT_EARTH);
 				/* strata hatched down the cliff and the slopes, shading away from the moon */
 				if (k % 3 == 1 && y < hb - 0.004f)
 					wu_line(c, x, y + 0.003f, x + (right ? 0.008f : -0.008f), hb - 0.001f, lv * 0.3f, US_MAT_EARTH);
-				px = x, py = y;
 			}
 			wu_line(c, hx0, hb, hx1, hb, lv * 0.5f, US_MAT_WATER); /* where it meets the sea */
-			/* tapering tower with painted bands, gallery, lantern and cap */
-			wu_line(c, tx - tw0, ty, tx - tw1, ty - th, 0.55f, US_MAT_ACCENT);
-			wu_line(c, tx + tw0, ty, tx + tw1, ty - th, 0.55f, US_MAT_ACCENT);
-			for (int b = 0; b < 2; b++) {
-				float f0 = 0.3f + 0.35f * b, f1 = f0 + 0.15f;
-				for (float f = f0; f <= f1; f += 0.03f) {
-					float hwb = us_lerp(tw0, tw1, f);
-					wu_line(c, tx - hwb, ty - th * f, tx + hwb, ty - th * f, 0.4f, US_MAT_BLOOM);
-				}
+			/* the stack: filled dark, a rim lit on the moon's side, the moonlit face hatched in fine
+			 * vertical strokes that shimmer upward with the ripple */
+			enum { SN = 44 };
+			float pp[2 * (SN + 3)];
+			int np = 0;
+			for (int k = 0; k <= SN; k++) {
+				float x = sx - sw * 0.5f + sw * k / SN, y = sk_top(st, x / A);
+				pp[2 * np] = x, pp[2 * np + 1] = y > 1.5f ? sb : y;
+				np++;
 			}
-			wu_line(c, tx - tw1 * 1.8f, ty - th, tx + tw1 * 1.8f, ty - th, 0.55f, US_MAT_ACCENT);
-			wu_line(c, tx - tw1, ty - th, tx - tw1, ty - th - 0.009f, 0.45f, US_MAT_ACCENT);
-			wu_line(c, tx + tw1, ty - th, tx + tw1, ty - th - 0.009f, 0.45f, US_MAT_ACCENT);
-			wu_line(c, tx - tw1 * 1.2f, ty - th - 0.009f, tx, ty - th - 0.014f, 0.45f, US_MAT_ACCENT);
-			wu_line(c, tx + tw1 * 1.2f, ty - th - 0.009f, tx, ty - th - 0.014f, 0.45f, US_MAT_ACCENT);
-		}
-		/* the beam: a slow steady rotation (keeps turning in silence); phrases lengthen its reach */
-		st->lh_ph += dt * US_TAU / 11.0f;
-		float cph = cosf(st->lh_ph), sph = sinf(st->lh_ph);
-		/* flashes as it swings past us; a snare makes the lamp flare and the beam blaze */
-		float lamp = us_sat(0.35f + 0.6f * powf(us_sat(sph), 12.0f) + 0.6f * st->snare_env);
-		float lit = (0.4f + 0.6f * night) * (0.5f + 0.5f * sph) * (1.0f + 1.4f * st->snare_env);
-		if (ctx->crisp)
-			us_point(c, lx, ly, (lamp > 0.6f ? 2.0f : 1.0f) / c->s, lamp, US_MAT_LIGHT);
-		else {
-			us_point(c, lx, ly, 0.0016f, lamp, US_MAT_LIGHT);
-			if (lamp > 0.5f)
-				us_ring(c, lx, ly, 0.004f + 0.012f * (lamp - 0.5f), 0.001f, 0.6f * (lamp - 0.35f), US_MAT_LIGHT);
-		}
-		float len = (0.08f + 0.5f * fabsf(cph)) * A * (0.65f + 0.35f * st->swell_env + 0.1f * night);
-		if (lit > 0.05f && len > 0.02f) {
-			float ex_ = lx + cph * len, eyc = ly - 0.012f * fabsf(cph);
-			if (ctx->crisp) {
-				/* a dithered shaft that thins out with distance */
-				int n = (int)(len * c->s);
-				for (int g = 1; g < n; g++) {
-					float f = (float)g / n;
-					float x = lx + (ex_ - lx) * f, y = us_lerp(ly, eyc, f);
-					int px = (int)(x * c->s);
-					for (int dy = -1; dy <= 1; dy++) {
-						int py = (int)(y * c->s) + dy;
-						float in = lit * (1.0f - f) * (1.0f - f) * (dy ? 0.35f + 0.5f * f : 1.0f);
-						if (in * 1.4f > bayer4(px, py) + 0.05f)
-							us_put(c, px, py, 0.16f + 0.2f * in, US_MAT_LIGHT);
-					}
-				}
-			} else {
-				const int SEG = 12;
-				for (int ray = -2; ray <= 2; ray++) {
-					float ey_ = eyc + ray * (0.002f + 0.012f * len);
-					float qx = lx, qy = ly;
-					for (int g = 1; g <= SEG; g++) {
-						float f = (float)g / SEG;
-						float x = us_lerp(lx, ex_, f), y = us_lerp(ly, ey_, f);
-						float v = lit * (ray == 0 ? 0.24f : ray == 1 || ray == -1 ? 0.13f : 0.06f) * (1.0f - f) * (1.0f - f);
-						if (x < 0 || x > A)
-							break;
-						wu_line(c, qx, qy, x, y, v, US_MAT_LIGHT);
-						qx = x, qy = y;
-					}
-				}
+			pp[2 * np] = sx + sw * 0.5f, pp[2 * np + 1] = sb, np++;
+			pp[2 * np] = sx - sw * 0.5f, pp[2 * np + 1] = sb, np++;
+			fill_poly(c, pp, np, 0.03f, US_MAT_EARTH);
+			for (int k = 1; k <= SN; k++) {
+				float x = pp[2 * k], side = sdir * (x - sx) / (sw * 0.5f);
+				float v = lv * 0.8f + 0.55f * glow * us_sat(0.3f + side);
+				wu_line(c, pp[2 * k - 2], pp[2 * k - 1], x, pp[2 * k + 1], v, side > 0.2f && glow > 0.4f ? US_MAT_LIGHT : US_MAT_EARTH);
 			}
+			for (int q = 0; q < 14; q++) {
+				float f = (q + 0.5f) / 14.0f;
+				float x = sx + sdir * sw * 0.5f * (0.05f + 0.9f * f);
+				float top = sk_top(st, x / A);
+				if (top > 1.5f || sb - top < 0.01f)
+					continue;
+				float run = 0.5f + 0.5f * sinf(q * 1.9f + st->drift * 2.5f);
+				float v = glow * (0.1f + 0.22f * f) * (0.75f + 0.25f * run + 0.4f * st->snare_env * run);
+				float y0 = top + 0.004f + 0.01f * hash1(q * 0.37f), y1 = sb - 0.003f - (sb - top) * 0.25f * hash1(q * 0.91f);
+				wu_line(c, x, y0, x, y1, v, f > 0.6f && glow > 0.5f ? US_MAT_LIGHT : US_MAT_EARTH);
+			}
+		}
+		/* the swell washing round the stack's foot: a band of foam that rides up with the gust */
+		{
+			float wash = 0.18f + 0.5f * st->kick_env * (0.6f + 0.4f * sinf(st->drift * 3.0f)) + 0.15f * st->lvl_slow;
+			for (int k = 0; k < 2; k++) {
+				float y = sb - 0.001f - 0.004f * k * (0.4f + st->kick_env) + 0.0008f * us_noise2(k * 3.0f, st->drift * 0.7f);
+				float ext = sw * (0.62f + 0.12f * st->kick_env + 0.05f * k);
+				ln(c, sx - ext, y, sx + ext, y, us_sat(wash * (k ? 0.6f : 1.0f) * (0.5f + 0.6f * lk)), US_MAT_WATER);
+			}
+		}
+		/* a snare breaks a sea against it: spray flung up the face */
+		if (a->snare_hit) {
+			float k = us_sat(0.35f + 0.75f * a->snare);
+			int n = 6 + (int)(14.0f * k);
+			for (int q = 0; q < n && st->nsp < MAX_SPRAY; q++) {
+				spray_t *s = &st->sp[st->nsp++];
+				s->x = sx + us_randr(r, -0.6f, 0.6f) * sw;
+				s->y = sb - 0.002f * us_rand(r);
+				s->vx = us_randn(r) * 0.012f + 0.02f * w->wind;
+				s->vy = -us_randr(r, 0.07f, 0.17f) * (0.6f + k);
+				s->g = 0.45f;
+				s->life = us_randr(r, 0.6f, 1.2f);
+			}
+		}
+		/* thrift and grass along the headland's crown and on top of the stack */
+		{
+			float fv = ctx->crisp ? 0.17f : 0.03f, rv = ctx->crisp ? 0.62f : (0.25f + 0.35f * glow) * (0.8f + 0.3f * st->lvl_slow);
+			sward_band(c, st, ctx->crisp, 0, hx0, hx1, 30 + (int)(22 * dens), 0.011f, 0.0f, 0.004f, fv, rv, US_MAT_LEAF, 0.5f + 0.5f * dens, 1);
+			sward_band(c, st, ctx->crisp, 1, sx - sw * 0.5f, sx + sw * 0.5f, 12, 0.009f, 0.0f, 0.004f, fv, rv, US_MAT_LEAF, 0.6f, 2);
 		}
 	}
-	/* ---- the dry sand: ripple contours, shells and pebbles, driftwood, a sand fence, footprints ---- */
+	/* ---- the dry sand: ripple contours, shells and pebbles, wrack, driftwood ---- */
 	{
 		/* ripple marks: a few long, gently undulating contours across the beach, parallel to the water and
 		 * spaced in perspective; moonlight catches them on the moon's side, they fade out at their ends */
@@ -1645,85 +2018,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				}
 			}
 		}
-		/* a line of footprints: someone walked down to the water, a little wandering, prints in pairs */
-		{
-			const int NF = 22;
-			float side = st->rk_side ? -1.0f : 1.0f; /* on the side away from the rock */
-			for (int k = 0; k < NF; k++) {
-				float u = (float)k / (NF - 1);
-				float z = us_lerp(0.58f, st->tide_s * 0.84f, u * u * 0.6f + u * 0.4f);
-				float sc = KP / z;
-				float xc = A * (0.5f - side * (0.1f + 0.12f * u) + 0.03f * sinf(u * 5.0f + st->log_a * 9.0f));
-				float lr = (k & 1) ? 1.0f : -1.0f;
-				float x = xc + lr * 0.012f * sc, y = proj_y(z);
-				if (y > 1.0f)
-					continue;
-				float rx = 0.008f * sc, ry = 0.004f * sc;
-				float v = (0.34f + 0.08f * day) * (0.6f + 0.4f * sc);
-				if (ctx->crisp) {
-					put_set(c, (int)(x * c->s), (int)(y * c->s), 0.17f, US_MAT_EARTH);
-					continue;
-				}
-				/* a hollow: its moonlit back rim, a faint front edge */
-				float qx = 0, qy = 0;
-				for (int q = 0; q <= 10; q++) {
-					float an = US_PI * (0.1f + 0.8f * q / 10.0f);
-					float px = x + cosf(an) * rx * 0.55f, py = y - sinf(an) * ry;
-					if (q)
-						wu_line(c, qx, qy, px, py, v, US_MAT_EARTH);
-					qx = px, qy = py;
-				}
-				wu_line(c, x - rx * 0.4f, y + ry * 0.4f, x + rx * 0.4f, y + ry * 0.4f, v * 0.5f, US_MAT_EARTH);
-			}
-		}
-		/* a sand fence over the dune in one foreground corner: leaning posts, half buried, two sagging wires
-		 * with slats hanging from them, running back into the beach */
-		{
-			int left = !st->rk_side;
-			const int NP = 7;
-			float qx = 0, qy = 0, rx_ = 0, ry_ = 0;
-			for (int k = 0; k < NP; k++) {
-				float u = (float)k / (NP - 1);
-				float z = us_lerp(0.62f, 0.95f, u);
-				float sc = KP / z;
-				float xf = left ? us_lerp(0.02f, 0.3f, u) : us_lerp(0.98f, 0.7f, u);
-				float x = xf * A, yb = proj_y(z) + 0.004f * sc * sinf(k * 2.3f);
-				float H = 0.11f * sc * (0.85f + 0.15f * sinf(k * 1.9f)), lean = 0.08f * H * sinf(k * 3.1f + 1.0f);
-				float xt = x + lean, yt = yb - H;
-				float v = 0.45f + 0.1f * day;
-				if (ctx->crisp) {
-					us_line(c, x, yb, xt, yt, 1.0f / c->s, 0.62f, US_MAT_STEM);
-				} else {
-					wu_line(c, x, yb, xt, yt, v, US_MAT_STEM);
-					wu_line(c, x + 0.0015f * sc, yb, xt + 0.0015f * sc, yt, v * 0.5f, US_MAT_STEM);
-					/* sand drifted against its foot */
-					wu_line(c, x - 0.012f * sc, yb + 0.002f, x + 0.012f * sc, yb - 0.003f * sc, v * 0.35f, US_MAT_EARTH);
-				}
-				if (k) {
-					/* two wires sagging between the posts, slats hanging from the upper one */
-					for (int wi = 0; wi < 2; wi++) {
-						float y0 = wi ? ry_ : qy, y1 = wi ? yb - H * 0.35f : yt + H * 0.08f;
-						float x0 = wi ? rx_ : qx, x1 = wi ? x + lean * 0.35f : xt;
-						float mx = 0.5f * (x0 + x1), my = 0.5f * (y0 + y1) + 0.012f * sc;
-						if (ctx->crisp) {
-							us_line(c, x0, y0, mx, my, 1.0f / c->s, 0.4f, US_MAT_STEM);
-							us_line(c, mx, my, x1, y1, 1.0f / c->s, 0.4f, US_MAT_STEM);
-						} else {
-							wu_line(c, x0, y0, mx, my, v * 0.55f, US_MAT_STEM);
-							wu_line(c, mx, my, x1, y1, v * 0.55f, US_MAT_STEM);
-						}
-					}
-					if (!ctx->crisp)
-						for (int sl = 1; sl < 4; sl++) {
-							float f = sl / 4.0f;
-							float sx = us_lerp(qx, xt, f), sy = us_lerp(qy, yt + H * 0.08f, f) + 0.012f * sc * 4.0f * f * (1.0f - f);
-							if (hash1(k * 1.7f + sl * 0.31f) < 0.75f)
-								wu_line(c, sx, sy, sx + 0.002f * sc, sy + H * 0.6f, v * 0.3f, US_MAT_STEM);
-						}
-				}
-				qx = xt, qy = yt + H * 0.08f, rx_ = x + lean * 0.35f, ry_ = yb - H * 0.35f;
-			}
-		}
 	}
 
 	/* ---- the sea: a few perspective swell lines, denser toward the horizon, broken into long strokes,
@@ -1734,22 +2028,18 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		/* louder = brighter moonlit water; the hats make it flare */
 		float glit = body_x >= 0 ? (0.35f + 0.65f * body_v) * lk : 0.0f;
 		float gfl = 0.6f + 1.5f * st->hat_env;
-		/* the melody (mids) makes the moon path shimmer: glints re-roll faster and the path widens */
-		st->gl_t += dt * (0.5f + 1.2f * st->mid_env);
-		float tq = floorf(st->gl_t);
+		/* the melody (mids) and the shimmer (hats + air) make the moon path twinkle: each glint re-rolls on
+		 * its own clock (staggered, so the path sparkles rather than blinking all at once) and the path widens */
+		st->gl_t += dt * (0.4f + 2.2f * st->wl + 1.2f * st->mid_env + 2.0f * st->hat_env);
 		float gwk = 0.85f + 0.6f * st->mid_env;
-		/* snare: the lighthouse beam sweeps a pale swath of light across the swells */
+		/* the ripple (snare + mids): a cat's-paw of moonlit wind-ripples drifting across the swells */
 		float sb = st->snare_env * (0.5f + 0.5f * night);
-		float bsx = 0;
-		if (sb > 0.02f) {
-			float tx = lh_xf(st) * A, e = us_sat(st->beam_sw);
-			e = 1.0f - (1.0f - e) * (1.0f - e);
-			bsx = us_lerp(tx, A - tx, 0.15f + 0.7f * e);
-		}
+		float bsx = (0.5f + 0.42f * sinf(st->drift * 0.3f)) * A;
 		for (int i = 0; i <= ns; i++)
 			st->occ[i] = proj_y(shore_z(st, (float)i / ns)) + 0.002f;
 		float zs0 = st->tide_s * 1.3f, zfar = KP / 0.006f;
-		int rk_done = 0, hd_done = 0, wdone[MAX_WAVES] = {0};
+		int rk_done = 0, hd_done = 0, sk_done = 0, wdone[MAX_WAVES] = {0};
+		float zprev = 0.0f;
 		for (int k = 0; k <= rows; k++) {
 			float f = (float)k / rows;
 			float z = k == rows ? 1e9f : zs0 * powf(zfar / zs0, powf(f, 0.85f));
@@ -1763,8 +2053,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				if (best < 0)
 					break;
 				wdone[best] = 1;
-				draw_wave(st, ctx, c, best, ns, lk, body_x, body_v);
+				draw_wave(st, ctx, c, best, ns, lkw, body_x, body_v);
 			}
+			/* the kelp floating between the previous row and this one */
+			kelp_bed(st, ctx, c, body_x, body_v, lk, zprev, z, ns);
+			zprev = z;
 			if (k == rows)
 				break;
 			if (!rk_done && z > st->rk_z) { /* the rock hides the water behind it */
@@ -1774,6 +2067,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					if (rock_prof(st, xf) > 0.0f)
 						st->occ[i] = fminf(st->occ[i], rock_top(st, xf));
 				}
+			}
+			if (!sk_done && z > Z_SK) { /* the sea stack */
+				sk_done = 1;
+				for (int i = 0; i <= ns; i++)
+					st->occ[i] = fminf(st->occ[i], sk_top(st, (float)i / ns));
 			}
 			if (!hd_done && z > Z_HD) { /* and the headland */
 				hd_done = 1;
@@ -1800,14 +2098,15 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					float bw = (0.05f + 0.12f * KP / z) * A;
 					float dx = (x - bsx) / bw;
 					if (dx * dx < 9.0f)
-						v += 0.45f * sb * expf(-dx * dx) * (1.0f - 0.3f * f);
+						v += 0.4f * sb * expf(-dx * dx) * (1.0f - 0.3f * f) * (0.55f + 0.45f * us_noise2(X * 1.3f - st->drift * 1.5f, z * 0.8f));
 				}
 				/* glitter path: glints re-rolled ~7x a second, wider toward the viewer */
 				if (glit > 0) {
 					float gw = (0.015f + 0.22f * KP / z) * gwk;
 					float dx = (x - body_x) / gw;
 					float pg = glit * expf(-dx * dx);
-					float hsh = hash1(tq * 0.131f + k * 1.37f + i * 0.711f);
+					float gs = k * 1.37f + i * 0.711f;
+					float hsh = hash1(floorf(st->gl_t + hash1(gs * 0.37f + 0.2f)) * 0.131f + gs);
 					if (hsh < pg * (0.2f + 0.2f * st->mid_env + 0.35f * st->hat_env)) {
 						v += pg * gfl * (0.5f + 0.5f * hash1(hsh * 17.0f));
 						m = US_MAT_LIGHT;
@@ -1831,9 +2130,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		/* glitter path: loose glints scattered over the water under the moon / sun, wider toward the viewer,
 		 * re-rolled ~7x a second; highs make it sparkle harder */
 		if (glit > 0) {
-			int ng = (int)(MAX_GLINT * (0.15f + 0.15f * dens + 0.3f * st->lvl_slow + 0.7f * us_sat(st->hat_env * 1.3f)) * us_sat(glit * 1.3f) * (ctx->crisp ? 0.4f : 1.0f));
+			int ng = (int)(MAX_GLINT * (0.05f + 0.12f * dens + 0.55f * st->wl * st->wl + 0.5f * us_sat(st->hat_env * 1.3f)) * us_sat(glit * 1.3f) * (ctx->crisp ? 0.4f : 1.0f));
+			if (ng > MAX_GLINT)
+				ng = MAX_GLINT;
 			for (int g = 0; g < ng; g++) {
-				float h1 = hash1(tq * 0.173f + g * 0.618f + 0.11f), h2 = hash1(h1 * 91.3f + g * 0.37f);
+				float h1 = hash1(floorf(st->gl_t + hash1(g * 0.377f + 0.05f)) * 0.173f + g * 0.618f + 0.11f), h2 = hash1(h1 * 91.3f + g * 0.37f);
 				float h3 = hash1(h2 * 53.7f + 0.5f), h4 = hash1(h3 * 17.1f + g * 0.07f);
 				float ysn = proj_y(st->tide_s) - 0.004f;
 				float y = HOR + 0.004f + (ysn - HOR - 0.004f) * h1 * h1 * 0.98f + 0.02f * h1;
@@ -1939,6 +2240,46 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				wu_line(c, xa + xw * (0.08f + sw), y, xa + xw * (0.92f + sw), y, 0.12f + 0.15f * st->crash, US_MAT_WATER);
 			}
 		}
+		/* wrack and kelp hanging off the rock's flanks below the wet line, trailing into the wash: the gust
+		 * front swings them over, a wave of the ripple runs down each frond */
+		{
+			int nw = (int)(22 + 30 * dens);
+			float fv = ctx->crisp ? 0.17f : 0.03f, rv = ctx->crisp ? 0.4f : (0.24f + 0.12f * body_v) * (0.75f + 0.45f * lk);
+			for (int k = 0; k < nw; k++) {
+				float h = hash1(k * 0.618f + 0.31f), h2 = hash1(k * 1.37f + 0.77f);
+				float xf = st->rk_x + ((k + 0.2f + 0.6f * h) / nw - 0.5f) * st->rk_w * 0.94f;
+				float pr = rock_prof(st, xf);
+				if (pr < 0.06f)
+					continue;
+				float top = rock_top(st, xf);
+				float ax = xf * A, ay = yb - (yb - top) * (0.25f + 0.4f * h2);
+				float len = (yb - ay) * (0.8f + 0.7f * h) + 0.012f * sc;
+				float idle = us_noise2(ax * 9.0f - st->drift * 0.7f, k * 0.37f) * (0.02f + 0.45f * st->flw);
+				/* draped over the rock's flanks: falling outward from its crown, then swung by the surge */
+				float lean = (gust_at(st, ax) * 1.8f + idle) * (st->rk_side ? -1.0f : 1.0f) + 0.3f * (h - 0.5f) +
+					     0.7f * (xf - st->rk_x) / (st->rk_w * 0.5f);
+				enum { WS = 7 };
+				float pl_[2 * 2 * (WS + 1)], rl[2 * (WS + 1)];
+				for (int j = 0; j <= WS; j++) {
+					float sj = (float)j / WS;
+					float crimp = (0.06f + 0.25f * st->snare_env) * sinf(sj * 6.0f - st->drift * 3.5f + k * 1.3f) * sj;
+					float x = ax + (lean * sj * sj + crimp) * len, y = ay + len * sj * (1.0f - 0.35f * fabsf(lean));
+					float wd = len * (0.13f + 0.07f * h) * sinf(US_PI * (0.15f + 0.85f * sj)) + 0.0008f;
+					pl_[2 * j] = x - wd, pl_[2 * j + 1] = y;
+					pl_[2 * (2 * WS + 1 - j)] = x + wd, pl_[2 * (2 * WS + 1 - j) + 1] = y;
+					rl[2 * j] = x - wd * (lit_dir < 0 ? 1.0f : -1.0f), rl[2 * j + 1] = y;
+				}
+				fill_poly(c, pl_, 2 * (WS + 1), fv, US_MAT_LEAF);
+				if (ctx->crisp)
+					us_polyline(c, rl, WS + 1, 1.0f / c->s, rv, US_MAT_LEAF);
+				else {
+					for (int j = 1; j <= WS; j++)
+						wu_line(c, rl[2 * j - 2], rl[2 * j - 1], rl[2 * j], rl[2 * j + 1], rv * (1.0f - 0.4f * j / WS), US_MAT_LEAF);
+					/* air bladders catching the moon (and the shimmer) */
+					us_point(c, rl[2 * 4], rl[2 * 4 + 1], 0.0012f * sc / 0.22f, us_sat(rv * 1.3f + 0.4f * st->hat_env * h2), US_MAT_LEAF);
+				}
+			}
+		}
 		/* rock pools on the sand in front of the rock: they hold the moon, and ring when the spray lands */
 		for (int q = 0; q < 2; q++) {
 			float pz = st->rk_z * (q ? 0.86f : 0.92f);
@@ -1961,6 +2302,16 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					qx = x, qy = y;
 				}
 			}
+			/* weed fringing the pool: green sea lettuce and pink coralline tufts, fluttering with the ripple */
+			for (int k = 0; k < 9; k++) {
+				float hk = hash1(k * 0.73f + q * 3.1f), an = US_PI * (1.05f + 0.9f * (k + 0.5f * hk) / 9.0f);
+				float bx = pxc + cosf(an) * rx * 1.02f, by = py_ + sinf(an) * ry;
+				float bh = (0.006f + 0.008f * hk) * psc / 0.24f, bw = bh * 0.35f;
+				float lean = gust_at(st, bx) * 1.5f + 2.5f * st->rat * (0.5f + hk) + 0.3f * (hk - 0.5f);
+				uint8_t mm = (k % 3 == 1) ? US_MAT_BLOOM : US_MAT_LEAF;
+				float tv = ctx->crisp ? 0.62f : (0.28f + 0.12f * body_v) * (0.75f + 0.45f * lk);
+				us_tri(c, bx - bw, by, bx + bw, by, bx + lean * bh, by - bh, tv, mm);
+			}
 			/* the moon's glint in the still water */
 			if (body_x >= 0 && fabsf(body_x - pxc) < A * 0.35f) {
 				float gx = pxc + (body_x - pxc) * 0.08f;
@@ -1968,7 +2319,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			}
 			/* hats: the pool's skin shivers and throws a star of light, a different spot each time */
 			if (st->hat_env > 0.05f) {
-				float hh = hash1((float)(st->hat_seed & 1023u) * 0.37f + q * 5.1f);
+				float hh = 0.5f + 0.45f * sinf(st->drift * 1.7f + q * 2.0f);
 				float gx = pxc + (hh - 0.5f) * rx * 1.2f, gv = us_sat(st->hat_env) * (0.4f + 0.4f * body_v + 0.2f * day);
 				float sl = (ctx->crisp ? 1.5f / c->s : 0.006f * psc) * (0.5f + st->hat_env);
 				us_line(c, gx - sl, py_, gx + sl, py_, 1.0f / c->s, gv, US_MAT_LIGHT);
@@ -2009,7 +2360,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float spread = ((u - 0.5f) * 3.2f + (h1 - 0.5f) * 1.2f + 0.4f * w->wind) * H;
 				float sq = ca * (0.85f + 0.3f * h1); /* streaks don't all move in lockstep */
 				float s0 = fmaxf(0.0f, sq - 0.14f);
-				float v = 0.85f * powf(us_sat(1.0f - sq), 1.3f);
+				float v = 0.85f * powf(us_sat(1.0f - sq), 1.3f) * us_smooth(0.0f, 0.1f, st->crash_age);
 				if (v < 0.02f)
 					continue;
 				float x0_ = xf * A, qx = 0, qy = 0;
@@ -2034,7 +2385,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					float xf = st->rk_x + (k / 24.0f - 0.5f) * st->rk_w * 0.9f;
 					float x = xf * A, y = rock_top(st, xf) - 0.004f * st->crash * (1.0f + us_noise2(k * 0.7f, st->crash_n));
 					if (k)
-						wu_line(c, qx, qy, x, y, 0.5f * st->crash, US_MAT_WATER);
+						wu_line(c, qx, qy, x, y, 0.5f * st->crash * us_smooth(0.0f, 0.12f, st->crash_age), US_MAT_WATER);
 					qx = x, qy = y;
 				}
 			}
@@ -2109,6 +2460,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float u = LWR[k][0], h = LWR[k][1] + p * 0.3f * us_smooth(0.62f, 0.95f, u) + q * 0.35f * (1.0f - u) * (1.0f - u) * (u < 0.4f);
 				pl[2 * k] = xt + D * u * Ls, pl[2 * k + 1] = yb0 - h * Ls;
 			}
+			{ /* the body filled solid: back and crown above, belly and chin below */
+				float bp[2 * 19];
+				for (int k = 0; k < 11; k++)
+					bp[2 * k] = pu[2 * k], bp[2 * k + 1] = pu[2 * k + 1];
+				for (int k = 0; k < 8; k++)
+					bp[2 * (11 + k)] = pl[2 * (7 - k)], bp[2 * (11 + k) + 1] = pl[2 * (7 - k) + 1];
+				fill_poly(c, bp, 19, 0.05f, US_MAT_ACCENT);
+			}
 			for (int k = 0; k < 10; k++)
 				wu_line(c, pu[2 * k], pu[2 * k + 1], pu[2 * k + 2], pu[2 * k + 3], sv, US_MAT_ACCENT);
 			for (int k = 0; k < 7; k++)
@@ -2171,10 +2530,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 						st->gu_dir[i] = -st->gu_dir[i];
 					st->gu_look[i] = us_randr(lr, 4.0f, 12.0f);
 				}
-				/* the kick: a quick shuffle of the wings (a half hop, over in a moment) */
-				if (a->kick_hit && a->kick > 0.5f && us_rand(lr) < 0.6f && st->gu_hop[i] <= 0.0f)
-					st->gu_hop[i] = 0.5f;
-				if (a->snare_hit && a->snare > 0.4f) /* the crash on the rock startles them all */
+				if (a->snare_hit && a->snare > 0.6f && us_rand(lr) < 0.35f && st->gu_hop[i] <= 0.0f) /* the crash startles one */
 					st->gu_hop[i] = 1.0f;
 				/* the long call: head back, bill open; more often when the music is loud */
 				if (st->gu_flap[i] < 0.05f && us_rand(lr) < dt * (0.02f + 0.08f * st->lvl_env))
@@ -2194,13 +2550,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					st->gu_flap[i] = 1.0f;
 				}
 			}
-			st->gu_hop[i] = fmaxf(0.0f, st->gu_hop[i] - rdt / 0.16f);
+			st->gu_hop[i] = fmaxf(0.0f, st->gu_hop[i] - rdt / 0.45f);
 			if (st->gu_st[i] >= 1) {
 				st->gu_a[i] += st->gu_w[i] * dt * (1.0f + 0.4f * st->lvl_env);
-				if (a->kick_hit && a->kick > 0.35f) { /* a downstroke on the beat: wings snap up, then beat down */
-					st->gu_flap[i] = fmaxf(st->gu_flap[i], 0.9f);
-					st->gu_ph[i] = US_PI * 0.5f;
-				}
+				/* the gust: it beats harder into it, easing back to a glide */
+				st->gu_flap[i] = fmaxf(st->gu_flap[i], 0.85f * st->kick_env);
 				if (us_rand(lr) < dt * 0.04f && !ctx->crisp)
 					st->gu_flap[i] = 1.0f;
 			}
@@ -2301,7 +2655,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					float dx = (x - body_x) / (gwid * (1.0f + 1.5f * f));
 					refl = body_v * expf(-dx * dx) * (0.75f + 0.25f * sinf(k * 1.7f + t * 0.6f + x * 9.0f));
 				}
-				float v = sqrtf(wa) * (0.04f * day + 1.1f * refl) * (1.0f - 0.3f * f) * lk;
+				float v = sqrtf(wa) * (0.04f * day + 1.1f * refl) * (1.0f - 0.3f * f) * lkw;
 				if (i > 0 && (v > 0.02f || pv > 0.02f) && zw < zs - 0.002f) {
 					uint8_t m = refl > 0.25f ? US_MAT_LIGHT : US_MAT_WATER;
 					if (ctx->crisp)
@@ -2332,7 +2686,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					float dx = (x - body_x) / (span * 0.45f);
 					float shimmer = 0.6f + 0.4f * us_noise2(x * 25.0f + t * 0.8f, k * 1.9f);
 					float wet = 0.55f + 0.45f * sqrtf(st->wet_a[i]);
-					float v = us_sat(2.2f * wet * (0.3f + body_v) * expf(-dx * dx) * shimmer * (1.0f - 0.5f * f) * (0.4f + 0.5f * lk));
+					float v = us_sat(2.2f * wet * (0.3f + body_v) * expf(-dx * dx) * shimmer * (1.0f - 0.5f * f) * (0.15f + 0.75f * lkw));
 					if (i > c0 && (v > 0.03f || pv > 0.03f)) {
 						if (ctx->crisp)
 							us_line(c, px, py, x, y, 0.002f, fmaxf(v, pv), US_MAT_LIGHT);
@@ -2353,7 +2707,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			for (int k = 0; k < dots; k++) {
 				float xx = (xf + (k - 1) * 0.33f / NX) * A;
 				float jit = 0.0015f * us_noise2(xx * 40.0f, 3.0f);
-				us_point(c, xx, y + jit, ctx->crisp ? 0.0016f : 0.0012f, 0.5f * st->wet_a[i], US_MAT_EARTH);
+				us_point(c, xx, y + jit, ctx->crisp ? 0.0016f : 0.0012f, 0.5f * st->wet_a[i] * (0.3f + 0.7f * us_sat(lkw)), US_MAT_EARTH);
 			}
 		}
 	}
@@ -2434,7 +2788,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 		if (!any)
 			continue;
-		float vbase = (0.2f + 0.15f * foam_k) * (0.6f + 0.4f * wv->amp) * lk;
+		float vbase = (0.2f + 0.15f * foam_k) * (0.6f + 0.4f * wv->amp) * lkw;
 		for (int j = 0; j + 1 < nzl; j++)
 			for (int i = 0; i < nxl; i++) {
 				int id[4] = {j * (LXN + 1) + i, j * (LXN + 1) + i + 1, (j + 1) * (LXN + 1) + i + 1,
@@ -2528,7 +2882,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float cusp = 1.0f + 0.3f * us_noise2(xf * 4.0f + wv->seed, 1.3f);
 			float zr = zs - reach * p * cusp * zs;
 			pts[2 * i] = xf * A;
-			pts[2 * i + 1] = proj_y(zr) + 0.0012f * us_noise2(xf * 90.0f, t * 2.0f);
+			pts[2 * i + 1] = proj_y(zr) + 0.0012f * us_noise2(xf * 90.0f, st->drift * 0.8f);
 			spts[2 * i] = xf * A;
 			spts[2 * i + 1] = proj_y(zs - (zs - zr) * 0.45f);
 		}
@@ -2545,7 +2899,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			}
 		}
 		/* the leading edge: a continuous frothy line (doubled on the uprush) */
-		float fv = us_sat((0.6f + 0.4f * foam_k) * fade * (0.5f + 0.5f * lk));
+		float fv = us_sat((0.6f + 0.4f * foam_k) * fade * (0.15f + 0.85f * lkw)) * us_smooth(0.0f, 0.35f, wv->run_t);
 		if (ctx->crisp) {
 			us_polyline(c, pts, N + 1, 0.0025f, fv, US_MAT_WATER);
 		} else {
@@ -2557,7 +2911,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 						fv * fr * 0.55f, US_MAT_WATER);
 			}
 		}
-		us_polyline(c, spts, N + 1, 0.001f, 0.15f * fade, US_MAT_WATER);
+		us_polyline(c, spts, N + 1, 0.001f, 0.15f * fade * us_sat(lkw), US_MAT_WATER);
 		/* bubbles in the sheet, popping on the backwash */
 		int nb = (int)((20 + 50 * dens) * (0.5f + foam_k));
 		for (int k = 0; k < nb; k++) {
@@ -2570,10 +2924,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float life = back ? us_sat(fade * 1.5f - hash1(k * 0.7f)) : 1.0f;
 			if (life <= 0)
 				continue;
-			us_point(c, xf * A, proj_y(z), ctx->crisp ? 0.0016f : 0.001f, 0.55f * life, US_MAT_WATER);
+			us_point(c, xf * A, proj_y(z), ctx->crisp ? 0.0016f : 0.001f, us_sat(0.55f * life * (0.2f + 0.8f * lkw)), US_MAT_WATER);
 		}
 		/* fizz: the hats and air make the thin sheet hiss, bubbles winking in and out every frame */
-		int nfz = (int)(us_sat(st->air_env * st->air_env + 0.8f * st->hat_env) * (40.0f + 70.0f * dens) * fade * (ctx->crisp ? 0.4f : 1.0f));
+		int nfz = (int)(us_sat(st->air_env * st->air_env + 0.8f * st->hat_env) * (40.0f + 70.0f * dens) * fade * (ctx->crisp ? 0.4f : 1.0f) * us_sat(lkw));
 		for (int k = 0; k < nfz; k++) {
 			float xf = us_rand(r), d = us_rand(r);
 			float zs = shore_z(st, xf);
@@ -2595,7 +2949,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		burst_t *b = &st->sg[si];
 		if (!b->on)
 			continue;
-		const float Tu = 0.15f + 0.12f * b->k, Td = 0.75f;
+		const float Tu = 0.45f + 0.2f * b->k, Td = 1.4f;
 		float u = b->age / Tu, p, fade, flash;
 		int back = u >= 1.0f;
 		if (!back) {
@@ -2608,17 +2962,19 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 		if (fade < 0.01f)
 			continue;
-		flash = us_sat(1.0f - b->age / 0.35f); /* the fresh break is brightest */
-		float reach = (0.04f + 0.11f * b->k) * (0.8f + 0.4f * st->swell_env);
+		flash = us_smooth(0.0f, 0.2f, b->age) * us_sat(1.0f - (b->age - 0.2f) / 0.6f); /* the fresh break is brightest */
+		fade *= us_smooth(0.0f, 0.18f, b->age); /* it rises out of the break, never pops */
+		float reach = (0.05f + 0.14f * b->k) * (0.5f + 0.4f * st->swell_env + 0.4f * st->wl);
 		const int N = ctx->crisp ? 48 : 96;
 		/* the run-up comes in tongues: where the wave broke hardest it runs farther and whiter; a bigger kick
 		 * breaks along more of the beach. Front + trailing lines of the whitewater sheet behind it. */
-		int NL = ctx->crisp ? 3 : 4;
-		float cov = 0.25f + 0.55f * b->k;
+		int NL = ctx->crisp ? 3 : 5;
+		float cov = 0.35f + 0.55f * b->k;
 		for (int L = 0; L < NL; L++) {
 			float lag = L * (0.2f + 0.04f * L);
 			float pl_ = us_sat(p - lag * (1.0f - 0.3f * p));
-			float v0 = (L == 0 ? 0.6f + 0.4f * b->k : (0.42f - 0.05f * L) * (0.6f + 0.6f * b->k)) * fade * (0.7f + 0.6f * flash);
+			float v0 = (L == 0 ? 0.6f + 0.4f * b->k : (0.42f - 0.05f * L) * (0.6f + 0.6f * b->k)) * fade * (0.7f + 0.6f * flash) *
+				   (0.15f + 0.85f * us_sat(lkw)); /* quiet: a dim lap; loud: a white rush */
 			if (back && L > 0)
 				v0 *= 0.5f; /* the trailing sheet sinks into the sand first */
 			if (v0 < 0.02f)
@@ -2672,7 +3028,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			continue;
 		ca = 1.0f - (1.0f - ca) * (1.0f - ca) * (1.0f - ca); /* thrown hard: most of the rise in the first moments */
 		/* the shore break bursts white along its length, then the spray rises off it */
-		float fl = b->age < 0.1f ? 1.0f : us_sat(1.0f - (b->age - 0.1f) / 0.15f);
+		float fl = us_smooth(0.0f, 0.12f, b->age) * us_sat(1.0f - (b->age - 0.12f) / 0.3f) * (0.2f + 0.8f * us_sat(lkw));
+		float rise = us_smooth(0.0f, 0.1f, b->age);
 		fl *= fl * b->k;
 		float lift = 1.0f - expf(-b->age / 0.07f); /* the white sheet is flung upward and tears apart */
 		if (fl > 0.02f) {
@@ -2712,7 +3069,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float spread = ((hq - 0.5f) * 1.1f + 0.3f * w->wind) * H;
 				float Hq = H * (0.5f + 0.8f * hr);
 				float ss = us_sat(ca * (0.7f + 0.5f * hr));
-				float v = (0.7f + 0.3f * b->k) * powf(us_sat(1.0f - ss * (0.8f + 0.2f * hq)), 1.1f);
+				float v = rise * (0.7f + 0.3f * b->k) * powf(us_sat(1.0f - ss * (0.8f + 0.2f * hq)), 1.1f);
 				if (v < 0.03f)
 					continue;
 				us_point(c, x0_ + spread * ss, yb - Hq * (2.4f * ss - 1.7f * ss * ss), ctx->crisp ? 1.0f / c->s : 0.0009f + 0.0007f * hr, v,
@@ -2724,7 +3081,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float Hq = H * (0.6f + 0.6f * hq);
 				float sq = ca * (0.85f + 0.3f * hq);
 				float s0 = fmaxf(0.0f, sq - 0.22f);
-				float v = (0.75f + 0.3f * b->k) * powf(us_sat(1.0f - sq), 1.2f);
+				float v = rise * (0.75f + 0.3f * b->k) * powf(us_sat(1.0f - sq), 1.2f);
 				if (v < 0.02f)
 					continue;
 				float qx = 0, qy = 0;
@@ -2747,9 +3104,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 
 	/* ---- hats: foam fizz, bright pin-pricks winking along the water's edge and the break ---- */
 	if (st->hat_env > 0.08f) {
-		/* one scatter per hat (fixed until the next one), fading with it */
+		/* a fresh scatter every frame, as many as the shimmer carries: fizz, not a flash */
 		us_rng hr;
-		us_rng_seed(&hr, st->hat_seed);
+		us_rng_seed(&hr, ++st->hat_seed);
 		int nf = (int)((ctx->crisp ? 32.0f : 100.0f + 80.0f * dens) * us_sat(st->hat_env));
 		for (int k = 0; k < nf; k++) {
 			float xf = us_rand(&hr), d = us_rand(&hr) * us_rand(&hr), jy = us_rand(&hr), vb = us_rand(&hr);
@@ -2794,7 +3151,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			st->bd_peck[i] += dt;
 			if (startle && us_rand(r) < 0.3f && st->bd_hop[i] < 0.1f)
 				st->bd_hop[i] = 1.0f;
-			st->bd_hop[i] = us_approach(st->bd_hop[i], 0.0f, 0.16f, ctx->real_dt);
+			st->bd_hop[i] = us_approach(st->bd_hop[i], 0.0f, 0.35f, ctx->real_dt);
 
 			float z = st->bd_z[i], sc = KP / z;
 			float L = fmaxf(0.04f * sc, 6.0f / c->s), D = st->bd_dir[i];
@@ -2820,6 +3177,13 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			} else {
 				hx = x + D * L * 0.42f, hy = y - L * 0.76f;
 				seg[7][0] = hx, seg[7][1] = hy, seg[7][2] = hx + D * L * 0.42f, seg[7][3] = hy + L * 0.06f;
+			}
+			if (!ctx->crisp) { /* a solid little body and head */
+				float bp[10];
+				for (int k = 0; k < 5; k++)
+					bp[2 * k] = seg[k][0], bp[2 * k + 1] = seg[k][1];
+				fill_poly(c, bp, 5, 0.05f, US_MAT_ACCENT);
+				fill_circle(c, hx, hy, L * 0.15f, L * 0.15f, 0.05f, US_MAT_ACCENT);
 			}
 			for (int k = 0; k < 8; k++) {
 				if (ctx->crisp)
@@ -2940,7 +3304,15 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				us_put(c, (int)((x + R * 1.6f) * c->s), (int)((y - lg + 1.0f / c->s) * c->s), v * 0.8f, US_MAT_ACCENT);
 				continue;
 			}
-			/* carapace: a low dome */
+			/* carapace: a low dome, filled solid */
+			{
+				float dp[2 * 9];
+				for (int k = 0; k <= 8; k++) {
+					float an = US_PI * k / 8.0f;
+					dp[2 * k] = x - cosf(an) * R, dp[2 * k + 1] = y - R * 0.35f - sinf(an) * R * 0.55f;
+				}
+				fill_poly(c, dp, 9, 0.05f, US_MAT_ACCENT);
+			}
 			float qx = 0, qy = 0;
 			for (int k = 0; k <= 8; k++) {
 				float an = US_PI * k / 8.0f;
@@ -2981,31 +3353,63 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		i++;
 	}
 
-	/* ---- marram grass on the dunes framing the foreground corners, combed by the wind: stereo width is
-	 * the breeze across the dunes (a wide mix bends them over), highs add flutter ---- */
+	/* ---- dune banks framing the foreground corners, deep in marram: dark-filled tussock rows stepping down
+	 * each bank, tall blades combed over by the gust front as it rolls across, fluttering with the ripple;
+	 * sea holly and evening primrose among them. Stereo width and the highs add to the breeze. ---- */
 	{
-		int nd = (int)(N_DUNE * (0.5f + 0.5f * dens));
-		float wnd = 0.15f + 0.2f * st->hi_env + 0.75f * st->width_env + 0.3f * w->wind;
-		for (int i = 0; i < nd; i++) {
-			float x = st->du_x[i] * A, H = 0.2f * st->du_h[i];
-			if (H < 0.03f)
-				continue;
-			float gust = us_noise2(x * 2.5f - st->wind_t * 0.6f, st->du_p[i]);
-			float bend = (0.25f + 0.5f * wnd) * (0.6f + 0.6f * gust) * ((i & 2) ? 1.0f : 0.8f);
-			float lean = (st->du_x[i] < 0.5f ? 0.15f : -0.15f) + 0.1f * sinf(st->du_p[i]);
-			float pts[2 * 7];
-			for (int k = 0; k <= 6; k++) {
-				float f = k / 6.0f;
-				pts[2 * k] = x + (lean + bend) * H * f * f;
-				pts[2 * k + 1] = 1.01f - H * f * (1.0f - 0.25f * bend * f);
+		float wnd = 0.15f + 0.2f * st->hi_env + 0.5f * st->width_env + 0.3f * w->wind;
+		float lift = (0.65f + 0.5f * lk) * (0.8f + 0.25f * night * body_v);
+		uint8_t dm = US_MAT_LEAF;
+		for (int side = 2; side <= 3; side++) {
+			float x0 = side == 2 ? -0.01f : A * 0.64f, x1 = side == 2 ? A * 0.4f : A + 0.01f;
+			/* the bank itself: a dark mound (pixel: a shadowed shade of the sand, never the sand's own) */
+			{
+				float dp[2 * 44];
+				int nd = 0;
+				for (int k = 0; k <= 40; k++) {
+					float x = x0 + (x1 - x0) * k / 40.0f, y = band_y(st, side, x);
+					dp[2 * nd] = x, dp[2 * nd + 1] = y > 1.5f ? 1.04f : y, nd++;
+				}
+				dp[2 * nd] = x1, dp[2 * nd + 1] = 1.05f, nd++;
+				dp[2 * nd] = x0, dp[2 * nd + 1] = 1.05f, nd++;
+				fill_poly(c, dp, nd, ctx->crisp ? 0.17f : 0.03f, US_MAT_EARTH);
+				for (int k = 1; k <= 40; k++)
+					if (dp[2 * k + 1] < 1.0f)
+						ln(c, dp[2 * k - 2], dp[2 * k - 1], dp[2 * k], dp[2 * k + 1], ctx->crisp ? 0.62f : 0.22f * lift, US_MAT_EARTH);
 			}
-			float v = 0.3f + 0.25f * st->du_h[i];
-			uint8_t m = (i % 5 == 0) ? US_MAT_STEM : US_MAT_LEAF;
-			if (ctx->crisp)
-				us_polyline(c, pts, 7, 0.001f, v, m);
-			else
-				for (int k = 0; k < 6; k++)
-					wu_line(c, pts[2 * k], pts[2 * k + 1], pts[2 * k + 2], pts[2 * k + 3], v * (1.0f - 0.25f * k / 6.0f), m);
+			float fv = ctx->crisp ? 0.17f : 0.022f, rv = ctx->crisp ? 0.62f : 0.4f * lift;
+			int nt = (int)((44 + 40 * dens) * (side == 2 ? 1.0f : 0.85f));
+			sward_band(c, st, ctx->crisp, side, x0, x1, nt, 0.045f, 0.0f, 0.03f, fv, rv, dm, 0.35f + 0.4f * dens, 11 + side);
+			/* the tall marram, rooted along the crest */
+			int nd = (int)(N_DUNE * (0.5f + 0.5f * dens));
+			for (int i = 0; i < nd; i++) {
+				if ((st->du_x[i] < 0.5f) != (side == 2))
+					continue;
+				float x = st->du_x[i] * A, yb = band_y(st, side, x) + 0.012f;
+				if (yb > 1.2f)
+					continue;
+				float H = 0.2f * st->du_h[i] + 0.05f;
+				float idle = us_noise2(x * 2.5f - st->drift * 0.5f, st->du_p[i]) * (0.03f + 0.55f * st->flw + 0.06f * wnd);
+				float bend = 0.25f * wnd + 2.3f * gust_at(st, x) * (side == 2 ? 1.0f : -1.0f) * (0.7f + 0.3f * a->gust_dir) + idle +
+					     4.0f * st->rat * ((i & 2) ? 1.0f : -0.7f);
+				float lean = (side == 2 ? 0.12f : -0.12f) + 0.1f * sinf(st->du_p[i]);
+				float pts[2 * 7];
+				for (int k = 0; k <= 6; k++) {
+					float f = k / 6.0f;
+					pts[2 * k] = x + (lean + bend) * H * f * f;
+					pts[2 * k + 1] = yb - H * f * (1.0f - 0.25f * fabsf(bend) * f);
+				}
+				float v = (0.34f + 0.28f * st->du_h[i]) * lift;
+				uint8_t m = (i % 5 == 0) ? US_MAT_STEM : US_MAT_LEAF;
+				if (ctx->crisp)
+					us_polyline(c, pts, 7, 0.001f, 0.62f + 0.28f * (i % 3 == 0), m);
+				else
+					for (int k = 0; k < 6; k++)
+						wu_line(c, pts[2 * k], pts[2 * k + 1], pts[2 * k + 2], pts[2 * k + 3], v * (1.0f - 0.2f * k / 6.0f), m);
+			}
+			/* nearer rows, taller and denser, each hiding the foot of the one behind */
+			sward_band(c, st, ctx->crisp, side, x0, x1, nt, 0.06f, 0.045f, 0.04f, fv * 0.8f, rv * 1.1f, dm, 0.3f + 0.4f * dens, 21 + side);
+			sward_band(c, st, ctx->crisp, side, x0, x1, nt + 8, 0.08f, 0.1f, 0.06f, fv * 0.6f, rv * 1.2f, dm, 0.2f + 0.3f * dens, 31 + side);
 		}
 	}
 }
