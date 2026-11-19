@@ -11,12 +11,20 @@
  * an anglerfish far down whose lure is the only thing that reveals it, and on the floor a black-smoker vent
  * with its plume and a colony of tube worms. The light the animals make spills into the water as a low-res
  * haze, and the snow, the plume and the sea floor are lit by it.
- * Audio: kick  — every bell contracts at once and the jellies surge upward together; their bells flash
- *                and a wave of glow runs down every tentacle;
- *        snare — a shockwave of bioluminescence: a ring of sparks bursts from a point and every plankton
- *                cell the front passes flashes (a ring of light spreading through the dark);
- *        hats  — the comb jellies' rainbows ripple and flare, and a fresh scatter of marine snow sparkles;
- *        loudness — how much of the abyss lights up (bells, haze, plankton glow, snow);
+ * Lush: the floor is a garden in the dark: anemone fields, sponges (barrels, finger clumps, balls), bamboo-coral
+ * fans, a sea-pen meadow, glass sponges and tube-worm colonies at the vent and a cold seep. All of it is
+ * dark-filled with a fine rim lit by the animals' haze, and its living light swells with the music.
+ * Audio (flowing: drums feed the engine's gust / ripple / shimmer springs; hits only spawn things):
+ *        gust (kick + low end) — a surge rolls along the floor and through the water: the bells pulse quicker
+ *                and deeper and their glow swells jelly to jelly, the sea pens, anemones and worm plumes lean,
+ *                the snow is swept along; a kick draws the next stroke from bells near the end of their cycle
+ *                and sends a wave of light down the tentacles;
+ *        ripple (snare + mids) — slow bands of light roll through the plankton, the anemone crowns and sea-pen
+ *                feathers flutter; a snare spawns a soft ring of bioluminescence spreading through the dark
+ *                and the lanternfish school swells apart and flares, then gathers again;
+ *        shimmer (hats + air) — the comb jellies' rainbows run faster, snow and sponge struts glint, the
+ *                anemone tips and coral twigs glow;
+ *        flow / loudness — how much of the abyss lights up (bells, haze, plankton, the garden's living light);
  *        bands[] — each jelly listens to its own band; the siphonophore's stem carries the spectrum along it;
  *        swell — the haze and the plankton's resting glow; sub — the vent mouth glows and the plume billows;
  *        mid/centroid — the anglerfish lure; air — snow twinkle; width — the current that sways everything.
@@ -38,7 +46,6 @@
 #define MAXC 3
 #define MAXSN 1000
 #define MAXPL 1500
-#define MAXSP 320
 #define MAXW 4
 #define HW 80
 #define HH 45
@@ -58,7 +65,8 @@ typedef struct {
 	float th, R, z;     /* axis tilt, radius, depth 0 far .. 1 near */
 	float age, per, amp; /* pulse: seconds since contraction began, natural period, strength */
 	float c;            /* contraction 0..1 */
-	float glow, wave, wave_a; /* kick glow envelope; age + strength of the glow wave running down the tentacles */
+	float glow, wave, wave_a; /* surge glow; age + strength of the glow wave running down the tentacles */
+	int kick_wave;            /* the next stroke was drawn by a kick: its wave of light runs brighter */
 	float hx, hy, seed, band_k;
 	int band, nt;
 	float tl[MAXT];     /* tentacle segment length */
@@ -81,10 +89,6 @@ typedef struct {
 } plank_t;
 
 typedef struct {
-	float x, y, vx, vy, age, life, v;
-} spark_t;
-
-typedef struct {
 	float x, y, age, str, rmax;
 } wave_t;
 
@@ -104,14 +108,13 @@ typedef struct {
 	comb_t cb[MAXC];
 	snow_t sn[MAXSN];
 	plank_t pl[MAXPL];
-	spark_t sp[MAXSP];
-	int sp_i;
 	wave_t wv[MAXW];
 	int wv_i;
 	float T;
 	float lvl, bass_env, sub_env, mid_env, air_env, swell_env, cur;
 	float bandv[US_NBANDS];
 	float hat_env, comb_ph, kick_cool, snare_cool;
+	float gu, ri, sh, fl, dr, lf_scare_t; /* the flow signals (thresholded), the music clock; the school's fright, wanted */
 	uint32_t hat_seed;
 	/* anglerfish */
 	float an_x, an_y, an_dir, an_ph, an_turn, lure;
@@ -297,10 +300,68 @@ static float floor_y(float u)
 	return 0.915f + 0.03f * us_noise2(u * 2.1f, 1.7f) + 0.01f * us_noise2(u * 8.0f, 3.3f) - 0.025f * us_smooth(0.6f, 0.0f, u);
 }
 
+/* a root on the floor plane: d 0 on the far edge (the floor line), d 1 near the bottom of the frame */
+static float root_y(float u, float d) { return floor_y(u) + 0.004f + d * 0.075f; }
+
 static float ridge_y(float u)
 {
 	float n = 1.0f - fabsf(us_noise2(u * 2.6f, 7.1f));
 	return 0.86f - 0.05f * n * n + 0.012f * us_noise2(u * 9.0f, 5.5f);
+}
+
+/* ---- flow + dark-filled growth --------------------------------------------- */
+
+/* the current's push at x: a surge that rolls along the floor with the music clock (a travelling wave) */
+static float gust_at(const st_t *s, float x)
+{
+	return s->gu * (0.55f + 0.45f * sinf(x * 4.5f - s->dr * 3.5f));
+}
+
+/* an overwriting polygon fill (even-odd spans): darker than the water behind it, so the growth hides it */
+static void fill_poly(us_canvas *c, const float *p, int n, float v, uint8_t m)
+{
+	if (n < 3)
+		return;
+	float S = c->s, y0 = 9.0f, y1 = -9.0f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, p[2 * i + 1]);
+		y1 = fmaxf(y1, p[2 * i + 1]);
+	}
+	int j0 = (int)ceilf(y0 * S - 0.5f), j1 = (int)floorf(y1 * S - 0.5f);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	if (j1 - j0 > 500)
+		return;
+	uint8_t iv = (uint8_t)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / S, xs[40];
+		int nx = 0;
+		for (int i = 0, k = n - 1; i < n && nx < 40; k = i++) {
+			float ya = p[2 * k + 1], yb = p[2 * i + 1];
+			if ((ya <= yc) == (yb <= yc))
+				continue;
+			xs[nx++] = p[2 * k] + (yc - ya) / (yb - ya) * (p[2 * i] - p[2 * k]);
+		}
+		for (int a = 1; a < nx; a++)
+			for (int b = a; b > 0 && xs[b] < xs[b - 1]; b--) {
+				float t = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = t;
+			}
+		for (int q = 0; q + 1 < nx; q += 2) {
+			int a = (int)ceilf(xs[q] * S - 0.5f), b = (int)floorf(xs[q + 1] * S - 0.5f);
+			if (a < 0)
+				a = 0;
+			if (b > c->w - 1)
+				b = c->w - 1;
+			if (a > b)
+				continue;
+			memset(c->ink + (size_t)j * c->w + a, iv, (size_t)(b - a + 1));
+			memset(c->mat + (size_t)j * c->w + a, m, (size_t)(b - a + 1));
+		}
+	}
 }
 
 /* ---- jellies ---------------------------------------------------------- */
@@ -374,7 +435,7 @@ static void new_jelly(st_t *s, jelly_t *j, int idx)
 
 static float pulse_c(float age)
 {
-	const float tc = 0.32f, tr = 1.1f;
+	const float tc = 0.55f, tr = 1.5f; /* a slow, swimming stroke: no snap */
 	if (age < tc)
 		return us_smooth(0.0f, tc, age);
 	return 1.0f - us_smooth(tc, tc + tr, age);
@@ -388,16 +449,16 @@ static void jelly_step(st_t *s, jelly_t *j, const us_ctx *ctx, float A, float dt
 		jelly_reset_chains(j);
 	}
 	float c0 = j->c;
-	j->age += dt;
+	j->age += dt * (1.0f + 1.3f * s->gu + 0.4f * s->fl); /* the surge quickens the pulse */
 	if (j->age > j->per) {
 		j->age = 0;
-		j->amp = 0.68f + 0.12f * us_rand(&s->rng);
-		/* each natural beat sends a softer glow down the tentacles */
+		j->amp = 0.62f + 0.12f * us_rand(&s->rng) + 0.3f * s->gu;
+		/* each beat sends a glow down the tentacles, brighter in a surge */
 		j->wave = 0.0f;
-		j->wave_a = 0.45f;
+		j->wave_a = j->kick_wave ? 1.2f : 0.4f + 0.6f * us_sat(s->gu + 0.5f * s->fl);
+		j->kick_wave = 0;
 	}
 	j->c = j->amp * pulse_c(j->age);
-	j->glow = us_approach(j->glow, 0.0f, 0.4f, ctx->real_dt);
 	j->wave += ctx->real_dt;
 	/* thrust while contracting, along the axis; less when already high in the water */
 	float dc = (j->c - c0);
@@ -495,7 +556,7 @@ static void jelly_draw(st_t *s, jelly_t *j, const us_ctx *ctx, us_canvas *c, flo
 	jelly_shape(j, &W, &H, &PH);
 	float zb = 0.5f + 0.5f * j->z;
 	float bk = j->band_k;
-	float B = gain * zb * (0.62f + 0.3f * bk + 0.6f * j->glow);
+	float B = gain * zb * (0.6f + 0.3f * bk + 0.9f * j->glow);
 	float lw = (0.0011f + 0.0009f * j->z) * (1.0f + 0.4f * j->glow);
 	float cx, cy;
 	bell_pt(j, 0.0f, H, 1.0f, 0.0f, &cx, &cy); /* on the axis, about halfway down the bell */
@@ -553,7 +614,7 @@ static void jelly_draw(st_t *s, jelly_t *j, const us_ctx *ctx, us_canvas *c, flo
 
 	/* tentacles, with the kick's glow wave running down them */
 	float wf = j->wave * 1.6f; /* front position along the tentacle, 0..1 */
-	float wa = j->wave < 1.2f ? j->wave_a * expf(-j->wave / 0.5f) : 0.0f;
+	float wa = j->wave < 1.6f ? j->wave_a * us_smooth(0.0f, 0.3f, j->wave) * expf(-j->wave / 0.6f) : 0.0f;
 	int step = cr ? 2 : 1;
 	for (int k = 0; k < j->nt; k += step) {
 		chain_t *ch = &j->t[k];
@@ -562,7 +623,7 @@ static void jelly_draw(st_t *s, jelly_t *j, const us_ctx *ctx, us_canvas *c, flo
 		for (int i = 0; i + 1 < TP; i++) {
 			float f = (float)i / (TP - 1);
 			float dd = (f - wf) * 5.0f;
-			float v = B * front * (0.62f * (1.0f - f) + 0.08f) + gain * zb * 0.9f * wa * expf(-dd * dd);
+			float v = B * front * (0.62f * (1.0f - f) + 0.08f) + gain * zb * 1.2f * wa * expf(-dd * dd);
 			ln(c, cr, ch->x[i], ch->y[i], ch->x[i + 1], ch->y[i + 1], lw * 0.7f, v, US_MAT_WATER);
 		}
 	}
@@ -692,7 +753,7 @@ static void comb_draw(st_t *s, comb_t *cb, const us_ctx *ctx, us_canvas *c, floa
 		py = qy;
 	}
 	if (!cr)
-		halo(c, x, y, h * 0.9f, 0.08f * B * (1.0f + 1.5f * hat), US_MAT_LIGHT);
+		halo(c, x, y, h * 0.9f, 0.08f * B * (1.0f + 1.2f * hat), US_MAT_LIGHT);
 	/* 8 comb rows; the near ones bright, the far ones dim; travelling rainbow along each */
 	for (int r = 0; r < 8; r++) {
 		float al = US_TAU * (r + 0.5f) / 8 + cb->ph * 0.05f;
@@ -861,6 +922,7 @@ static void siph_draw(st_t *s, const us_ctx *ctx, us_canvas *c, float gain)
 /* ---- the sea floor, vent, plume and tube worms -------------------------- */
 
 static void whale_draw(const st_t *s, const us_ctx *ctx, us_canvas *c, float day);
+static void tubeworms(st_t *s, const us_ctx *ctx, us_canvas *c, float cx, int n, float glow, float spread, float seed);
 
 static void floor_draw(st_t *s, const us_ctx *ctx, us_canvas *c, float gain, float day)
 {
@@ -965,50 +1027,38 @@ static void floor_draw(st_t *s, const us_ctx *ctx, us_canvas *c, float gain, flo
 			}
 		}
 	}
-	/* tube worms at the chimney's foot: white tubes, red plumes swaying with the bass */
-	for (int k = 0; k < 14; k++) {
-		float side = k & 1 ? 1.0f : -1.0f;
-		float bx = vx + side * (0.03f + 0.05f * hash1(k, 1.1f)), by = floor_y(bx / A) + 0.003f;
-		float hgt = 0.02f + 0.03f * hash1(k, 2.2f);
-		float sw = 0.004f * sinf(t * 0.8f + k) + 0.006f * s->sub_env * sinf(t * 3.0f + k * 0.7f);
-		float tx = bx + sw + side * 0.004f, ty = by - hgt;
-		ln(c, cr, bx, by, tx, ty, cr ? 0.0045f : 0.0016f, 0.22f + 0.4f * glow * 0.5f, US_MAT_ACCENT);
-		float pv = us_sat(0.3f + 0.5f * glow);
-		if (cr)
-			us_disc(c, tx, ty, 0.0045f, pv, US_MAT_BLOOM);
-		else
-			for (int f = 0; f < 5; f++) {
-				float a = -US_PI * 0.5f + (f - 2) * 0.35f + sw * 20.0f;
-				ln(c, 0, tx, ty, tx + cosf(a) * 0.006f, ty + sinf(a) * 0.006f, 0.0009f, pv, US_MAT_BLOOM);
-			}
-	}
+	/* tube worms at the chimney's foot: white tubes, red plumes fanning in the surge */
+	tubeworms(s, ctx, c, vx, 14, glow, 0.08f, 1.0f);
 }
 
-/* sea pens on the left of the floor: feathered stalks that sway with the bass; a slow glow climbs them */
+/* sea pens: a meadow of feathered stalks on the left of the floor, leaning in the surge (a wave that rolls
+ * through them); a wave of their own light climbs each one, brighter and quicker with the flow */
 static void seapens_draw(st_t *s, const us_ctx *ctx, us_canvas *c, float gain, float bass)
 {
 	int cr = ctx->crisp;
 	float A = ctx->aspect, t = (float)ctx->t;
-	for (int k = 0; k < 7; k++) {
-		float u = 0.03f + 0.3f * hash1(k, 7.7f);
-		float bx = u * A, by = floor_y(u) + 0.006f;
-		float hgt = 0.045f + 0.045f * hash1(k, 8.8f);
-		float sw = 0.01f * sinf(t * 0.5f + k * 1.9f) + 0.012f * bass * sinf(t * 2.2f + k);
+	int n = 8 + (int)(14.0f * ctx->p->density);
+	for (int k = 0; k < n; k++) {
+		float u = 0.02f + 0.36f * hash1(k, 7.7f), d = hash1(k, 9.9f);
+		float bx = u * A, by = root_y(u, d * 0.7f);
+		float hgt = (0.04f + 0.045f * hash1(k, 8.8f)) * (0.75f + 0.5f * d);
+		float sw = 0.008f * sinf(t * 0.5f + k * 1.9f) + 0.03f * gust_at(s, bx) + 0.006f * bass * sinf(t * 1.1f + k);
 		float lit = haze_at(s, A, bx, by - hgt);
-		float base = gain * (0.26f + 1.4f * lit);
+		float base = gain * (0.22f + 1.3f * lit);
 		float qx = bx, qy = by;
 		const int N = 10;
 		for (int i = 1; i <= N; i++) {
 			float f = (float)i / N;
 			float x = bx + sw * f * f, y = by - hgt * f;
-			float climb = 0.5f + 0.5f * sinf(f * 5.0f - t * 0.9f + k * 2.0f);
-			float v = base * (0.6f + 0.7f * climb * climb);
+			float climb = 0.5f + 0.5f * sinf(f * 5.0f - s->dr * 2.2f + k * 2.0f);
+			float v = base * (0.6f + 0.4f * climb * climb) + gain * (0.5f * s->fl + 0.3f * s->sh) * climb * climb * climb;
 			ln(c, cr, qx, qy, x, y, 0.0011f, v * 0.8f, US_MAT_STEM);
 			if (f > 0.3f && (!cr || (i & 1))) {
-				/* the feather: polyp leaves on both sides, sweeping up */
+				/* the feather: polyp leaves on both sides, sweeping up, fluttering in the ripple */
 				float lw_ = 0.011f * sinf(US_PI * (f - 0.3f) / 0.7f) + 0.002f;
+				float fl_ = 0.25f * s->ri * sinf(t * 5.0f + i + k);
 				for (int sd = -1; sd <= 1; sd += 2)
-					ln(c, cr, x, y, x + sd * lw_, y - lw_ * 0.7f, 0.0008f, v * 0.75f, US_MAT_LEAF);
+					ln(c, cr, x, y, x + sd * lw_, y - lw_ * (0.7f + sd * fl_), 0.0008f, v * 0.75f, US_MAT_LEAF);
 			}
 			qx = x;
 			qy = y;
@@ -1161,7 +1211,7 @@ static void bstar_draw(const st_t *s, const bstar_t *b, const us_ctx *ctx, us_ca
 	const int N = 7;
 	float seg = 0.0066f;
 	float front = b->fl_age * 2.2f;
-	float fla = b->fl_age < 1.5f ? b->fl_a * expf(-b->fl_age / 0.7f) : 0.0f;
+	float fla = b->fl_age < 2.0f ? b->fl_a * us_smooth(0.0f, 0.25f, b->fl_age) * expf(-b->fl_age / 0.8f) : 0.0f;
 	for (int k = 0; k < 5; k++) {
 		float ang = b->rot + US_TAU * k / 5.0f;
 		float px = x, py = y;
@@ -1265,7 +1315,6 @@ static void sponge_draw(const st_t *s, const us_ctx *ctx, us_canvas *c, float ga
 	float lit = haze_at(s, A, bx, by - H * 0.6f);
 	float v = gain * (0.12f + 1.25f * lit + 0.05f * s->lvl);
 	float sway = 0.003f * sinf(t * 0.4f + k * 2.0f) + 0.6f * s->cur;
-	float hs_ = (float)(s->hat_seed & 0xffff);
 	float hat = s->hat_env;
 #define SR(sv) (W * (0.4f + 0.6f * powf((sv), 0.6f)) * (1.0f - 0.12f * (sv) * (sv)))
 	if (cr) {
@@ -1300,8 +1349,8 @@ static void sponge_draw(const st_t *s, const us_ctx *ctx, us_canvas *c, float ga
 					if (!cr || ff > 0)
 						ln(c, cr, qx, qy, x, y, cr ? 0.002f : 0.0007f, vv, US_MAT_ACCENT);
 					/* hats: a glint where struts cross */
-					if (!cr && hat > 0.05f && ff > 0.3f && hash1(i * 31 + h * 7 + k * 101 + (dir > 0) * 13, hs_) < 0.05f)
-						us_point(c, x, y, 0.0014f, us_sat(v + 1.0f * hat), US_MAT_ACCENT);
+					if (!cr && hat > 0.05f && ff > 0.3f && hash1(i * 31 + h * 7 + k * 101 + (dir > 0) * 13, 1.0f) < 0.08f)
+						us_point(c, x, y, 0.0014f, us_sat(v + hat * us_sat(0.3f + 0.8f * us_noise2(i * 0.7f + h, s->dr * 1.5f + k))), US_MAT_ACCENT);
 				}
 				qx = x, qy = y, qf = fr;
 			}
@@ -1417,6 +1466,237 @@ static void whale_draw(const st_t *s, const us_ctx *ctx, us_canvas *c, float day
 	}
 }
 
+/* ---- the garden on the floor: anemone fields, sponges, bamboo coral, tube-worm seeps ----------------
+ * Depth on the floor: d 0 roots on the far edge (the floor line), d 1 near the bottom of the frame. Everything is
+ * dark-filled (it hides the water and the haze behind) with a fine rim lit by the haze, and the living light at its
+ * tips swells with the flow and the shimmer. */
+
+/* the bioluminescence at x: a slow wave of light rolling along the floor, swelling with the flow and shimmer */
+static float glow_at(const st_t *s, float x, float k)
+{
+	float wave = 0.5f + 0.5f * sinf(x * 5.0f - s->dr * 2.6f + k);
+	return 0.12f + 0.55f * s->fl * wave * wave + 0.45f * s->sh * (0.5f + 0.5f * us_noise2(x * 9.0f + k, s->dr * 1.7f));
+}
+
+static void anemones(st_t *s, const us_ctx *ctx, us_canvas *c, float gain, float dens, int front)
+{
+	int cr = ctx->crisp;
+	float A = ctx->aspect, t = (float)ctx->t;
+	int n = 16 + (int)(34.0f * dens);
+	for (int i = 0; i < n; i++) {
+		float u = 0.02f + 0.96f * hash1(i, 21.1f), d = hash1(i, 22.2f);
+		if ((d > 0.45f) != front)
+			continue;
+		if (fabsf(u - s->vent_x) < 0.045f)
+			continue;
+		float x = u * A, y = root_y(u, d);
+		float k = (0.011f + 0.012f * hash1(i, 23.3f)) * (0.7f + 0.7f * d) * (cr ? 1.3f : 1.0f);
+		float lit = haze_at(s, A, x, y - 0.04f);
+		float lean = gust_at(s, x) * 0.5f + 0.06f * sinf(t * 0.3f + i);
+		float tx = x + lean * k * 0.5f, ty = y - k * 0.45f;
+		/* the column: a squat dark stalk, flaring to the disc */
+		float col[10] = {x - k * 0.3f, y + 0.002f, x - k * 0.24f + lean * k * 0.25f, y - k * 0.25f, tx - k * 0.36f, ty, tx + k * 0.36f, ty,
+				 x + k * 0.3f, y + 0.002f};
+		float rimv = gain * (0.15f + 1.1f * lit) * (0.85f + 0.3f * s->fl);
+		fill_poly(c, col, 5, cr ? 0.1f + 0.05f * d : 0.008f, US_MAT_ACCENT);
+		if (!cr) {
+			ln(c, 0, col[0], col[1], col[2], col[3], 0.0009f, rimv * 0.8f, US_MAT_ACCENT);
+			ln(c, 0, col[2], col[3], col[4], col[5], 0.0009f, rimv * 0.8f, US_MAT_ACCENT);
+			ln(c, 0, col[8], col[9], col[6], col[7], 0.0009f, rimv * 0.5f, US_MAT_ACCENT);
+		}
+		/* the crown: tentacles that wave in the ripple, a wave running out along each, leaning in the surge */
+		int nt = cr ? 5 : 13;
+		float gl = glow_at(s, x, i * 0.7f);
+		uint8_t tm = (i % 3 == 0) ? US_MAT_BLOOM : (i % 3 == 1 ? US_MAT_LEAF : US_MAT_ACCENT);
+		for (int q = 0; q < nt; q++) {
+			float f = (float)q / (nt - 1) - 0.5f;
+			/* rooted around the oral disc, rising, then curling outward and drooping at the tips */
+			float ang = -US_PI * 0.5f + f * 1.3f + lean * 0.8f;
+			float px = tx + f * k * 0.68f, py = ty - k * 0.05f * (1.0f - 4.0f * f * f);
+			float seg = k * (0.21f + 0.06f * hash1(i * 31 + q, 24.4f));
+			for (int g = 1; g <= 4; g++) {
+				ang += f * 0.45f + (0.1f + 0.3f * s->ri) * sinf(g * 1.3f - t * (1.2f + 2.0f * s->ri) + q * 0.9f + i);
+				float nx = px + cosf(ang) * seg, ny = py + sinf(ang) * seg;
+				ln(c, cr, px, py, nx, ny, cr ? 0.0045f : 0.0009f, rimv * (1.15f - 0.12f * g), tm);
+				px = nx;
+				py = ny;
+			}
+			/* the tip's own light */
+			if ((q & 1) && !cr)
+				us_point(c, px, py, 0.0009f + 0.0005f * d, us_sat(gain * gl * (0.6f + 0.4f * d)), US_MAT_LIGHT);
+			else if (cr && q == nt / 2)
+				us_point(c, px, py, 0.003f, us_sat(gain * gl * 1.2f), US_MAT_LIGHT);
+		}
+		/* the oral disc, seen edge-on: a dark lens with a lit front lip */
+		if (!cr) {
+			float qx = 0, qy = 0;
+			for (int g = 0; g <= 8; g++) {
+				float a2 = US_PI * g / 8.0f;
+				float ex = tx + cosf(a2) * k * 0.34f, ey = ty + sinf(a2) * k * 0.06f;
+				if (g)
+					ln(c, 0, qx, qy, ex, ey, 0.0009f, rimv * 0.9f, tm);
+				qx = ex;
+				qy = ey;
+			}
+		}
+	}
+}
+
+/* sponges: barrel vases, clumps of fingers and round balls, dark with lit lips and pores */
+static void sponge_garden(st_t *s, const us_ctx *ctx, us_canvas *c, float gain, float dens, int front)
+{
+	int cr = ctx->crisp;
+	float A = ctx->aspect;
+	int n = 9 + (int)(16.0f * dens);
+	for (int i = 0; i < n; i++) {
+		float u = 0.04f + 0.92f * hash1(i, 31.1f), d = hash1(i, 32.2f);
+		if ((d > 0.5f) != front)
+			continue;
+		if (fabsf(u - s->vent_x) < 0.06f)
+			continue;
+		float x = u * A, y = root_y(u, d);
+		float sc = (0.7f + 0.7f * d) * (cr ? 1.25f : 1.0f);
+		float lit = haze_at(s, A, x, y - 0.05f);
+		float rimv = gain * (0.14f + 1.2f * lit) * (0.85f + 0.3f * s->fl);
+		float gl = glow_at(s, x, i * 1.3f);
+		int kind = (int)(hash1(i, 33.3f) * 3.0f);
+		uint8_t m = kind == 0 ? US_MAT_ACCENT : kind == 1 ? US_MAT_BLOOM : US_MAT_LIGHT;
+		float fillv = cr ? 0.1f + 0.06f * d : 0.006f;
+		if (kind == 0) { /* a barrel: narrow foot, swelling flank, a wide lip */
+			float H = (0.03f + 0.03f * hash1(i, 34.4f)) * sc, W = H * 0.38f;
+			float pts[2 * 10];
+			static const float prof[5] = {0.55f, 0.85f, 1.0f, 0.95f, 0.88f};
+			for (int q = 0; q < 5; q++) {
+				float f = q / 4.0f;
+				pts[2 * q] = x - W * prof[q];
+				pts[2 * q + 1] = y - H * f;
+				pts[2 * (9 - q)] = x + W * prof[q];
+				pts[2 * (9 - q) + 1] = y - H * f;
+			}
+			fill_poly(c, pts, 10, fillv, m);
+			if (!cr) {
+				for (int q = 0; q < 4; q++) {
+					ln(c, 0, pts[2 * q], pts[2 * q + 1], pts[2 * q + 2], pts[2 * q + 3], 0.0009f, rimv * 0.8f, m);
+					ln(c, 0, pts[2 * (9 - q)], pts[2 * (9 - q) + 1], pts[2 * (8 - q)], pts[2 * (8 - q) + 1], 0.0009f, rimv * 0.45f, m);
+				}
+			}
+			/* the lip, seen a little from above: the near rim bright */
+			float qx = 0, qy = 0;
+			for (int q = 0; q <= 12; q++) {
+				float a = US_TAU * q / 12;
+				float ex = x + cosf(a) * W * 0.88f, ey = y - H + sinf(a) * W * 0.22f;
+				if (q > 0)
+					ln(c, cr, qx, qy, ex, ey, cr ? 0.0045f : 0.0009f, rimv * (sinf(a) > 0 ? 1.0f : 0.4f), m);
+				qx = ex;
+				qy = ey;
+			}
+			us_point(c, x, y - H * 0.5f, cr ? 0.003f : 0.0012f, us_sat(gain * gl * 0.7f), US_MAT_LIGHT);
+		} else if (kind == 1) { /* fingers: a clump of upright lobes */
+			int nf = 3 + (int)(3 * hash1(i, 35.5f));
+			for (int q = 0; q < nf; q++) {
+				float f = (float)q / (nf - 1) - 0.5f;
+				float H = (0.022f + 0.03f * hash1(i * 7 + q, 36.6f)) * sc * (1.0f - 0.6f * f * f), w = 0.0032f * sc;
+				float bx = x + f * 0.018f * sc, tip = 0.15f * f + 0.25f * gust_at(s, bx) * 0.3f;
+				float ex = bx + tip * H, ey = y - H;
+				float pts[8] = {bx - w, y + 0.002f, ex - w * 0.8f, ey + w, ex + w * 0.8f, ey + w, bx + w, y + 0.002f};
+				fill_poly(c, pts, 4, fillv, m);
+				if (!cr) {
+					ln(c, 0, pts[0], pts[1], pts[2], pts[3], 0.0009f, rimv * 0.7f, m);
+					ln(c, 0, pts[6], pts[7], pts[4], pts[5], 0.0009f, rimv * 0.4f, m);
+				}
+				us_disc(c, ex, ey + w * 0.6f, cr ? 0.0045f : w * 0.95f, cr ? fillv * 1.2f : 0.0f, m);
+				if (!cr)
+					us_ring(c, ex, ey + w * 0.6f, w * 0.85f, 0.0008f, rimv, m);
+				us_point(c, ex, ey + w * 0.6f, cr ? 0.003f : 0.0011f, us_sat(gain * gl * 0.8f), US_MAT_LIGHT);
+			}
+		} else { /* a ball sponge */
+			float R = (0.008f + 0.008f * hash1(i, 37.7f)) * sc;
+			float cx = x, cy = y - R * 0.85f;
+			float pts[2 * 14];
+			for (int q = 0; q < 14; q++) {
+				float a = US_TAU * q / 14;
+				pts[2 * q] = cx + cosf(a) * R * (1.0f + 0.06f * sinf(a * 3.0f + i));
+				pts[2 * q + 1] = cy + sinf(a) * R * 0.9f;
+			}
+			fill_poly(c, pts, 14, fillv, m);
+			if (!cr)
+				for (int q = 7; q < 14; q++) /* the upper rim */
+					ln(c, 0, pts[2 * q], pts[2 * q + 1], pts[2 * ((q + 1) % 14)], pts[2 * ((q + 1) % 14) + 1], 0.0009f, rimv, m);
+			for (int q = 0; q < (cr ? 1 : 4); q++)
+				us_point(c, cx + R * 0.5f * (hash1(i * 5 + q, 38.8f) - 0.5f) * 2.0f, cy - R * 0.4f * hash1(i * 5 + q, 39.9f),
+					 cr ? 0.003f : 0.0009f, us_sat(gain * gl * 0.8f), US_MAT_LIGHT);
+		}
+	}
+}
+
+/* bamboo coral: tall branching fans on the far floor; blue light runs up the branches with the flow */
+static void bamboo(st_t *s, const us_ctx *ctx, us_canvas *c, float gain)
+{
+	int cr = ctx->crisp;
+	float A = ctx->aspect, t = (float)ctx->t;
+	static const float bu[4] = {0.09f, 0.27f, 0.57f, 0.93f};
+	for (int k = 0; k < 4; k++) {
+		float u = bu[k], x = u * A, y = root_y(u, 0.0f) - 0.002f;
+		float H = 0.09f + 0.04f * hash1(k, 41.0f);
+		float lit = haze_at(s, A, x, y - H * 0.5f);
+		float bv = gain * (0.06f + 0.9f * lit);
+		float sw = gust_at(s, x) * 0.012f + 0.003f * sinf(t * 0.4f + k);
+		/* the trunk */
+		float px = x, py = y;
+		for (int q = 1; q <= 6; q++) {
+			float f = q / 6.0f;
+			float nx = x + sw * f * f + 0.004f * sinf(f * 3.0f + k), ny = y - H * f;
+			ln(c, cr, px, py, nx, ny, cr ? 0.0045f : 0.0012f, bv, US_MAT_STEM);
+			/* the branches: up and out, each with twigs */
+			if (q >= 2 && q <= 5)
+				for (int sd = -1; sd <= 1; sd += 2) {
+					float ang = -US_PI * 0.5f + sd * (0.55f + 0.15f * hash1(k * 13 + q, 42.0f));
+					float bl = H * (0.32f - 0.04f * q);
+					float bx = nx, by = ny;
+					for (int g = 1; g <= 4; g++) {
+						float gx = bx + cosf(ang) * bl / 4 + sw * 0.5f * g / 4.0f, gy = by + sinf(ang) * bl / 4;
+						float f2 = (q + g * 0.5f) / 8.0f;
+						float wave = 0.5f + 0.5f * sinf(f2 * 9.0f - s->dr * 3.0f + k);
+						float gv = bv * 0.8f + gain * (0.08f + 0.6f * s->fl * wave * wave + 0.3f * s->sh * wave);
+						ln(c, cr, bx, by, gx, gy, cr ? 0.0045f : 0.0009f, gv, US_MAT_WATER);
+						if (!cr && g == 4)
+							us_point(c, gx, gy, 0.0011f, us_sat(gv * 1.3f), US_MAT_LIGHT);
+						ang -= sd * 0.18f;
+						bx = gx;
+						by = gy;
+					}
+				}
+			px = nx;
+			py = ny;
+		}
+	}
+}
+
+/* tube worms: white tubes, red plumes that fan in the surge; a colony at the vent and one at a cold seep */
+static void tubeworms(st_t *s, const us_ctx *ctx, us_canvas *c, float cx, int n, float glow, float spread, float seed)
+{
+	int cr = ctx->crisp;
+	float A = ctx->aspect, t = (float)ctx->t;
+	for (int k = 0; k < n; k++) {
+		float side = k & 1 ? 1.0f : -1.0f;
+		float bx = cx + side * spread * (0.3f + 0.7f * hash1(k, seed + 1.1f)), d = hash1(k, seed + 3.3f);
+		float by = root_y(bx / A, d * 0.4f);
+		float hgt = (0.02f + 0.035f * hash1(k, seed + 2.2f)) * (0.8f + 0.4f * d);
+		float sw = 0.004f * sinf(t * 0.8f + k) + 0.01f * gust_at(s, bx) * (0.6f + 0.4f * sinf(t * 2.0f + k * 0.7f));
+		float tx = bx + sw + side * 0.004f, ty = by - hgt;
+		ln(c, cr, bx, by, tx, ty, cr ? 0.0045f : 0.0018f, 0.2f + 0.25f * glow, US_MAT_ACCENT);
+		float pv = us_sat(0.3f + 0.5f * glow + 0.25f * s->fl);
+		if (cr)
+			us_disc(c, tx, ty, 0.0045f, pv, US_MAT_BLOOM);
+		else
+			for (int f = 0; f < 6; f++) {
+				float a = -US_PI * 0.5f + (f - 2.5f) * (0.3f + 0.15f * s->ri) + sw * 25.0f;
+				float L = 0.006f + 0.002f * (f & 1);
+				ln(c, 0, tx, ty, tx + cosf(a) * L, ty + sinf(a) * L, 0.0009f, pv, US_MAT_BLOOM);
+			}
+	}
+}
+
 /* ---- create / destroy ----------------------------------------------------- */
 
 static void *create(uint32_t seed)
@@ -1453,8 +1733,6 @@ static void *create(uint32_t seed)
 	}
 	for (int i = 0; i < MAXW; i++)
 		s->wv[i].age = 99;
-	for (int i = 0; i < MAXSP; i++)
-		s->sp[i].age = s->sp[i].life = 1;
 	s->an_x = us_randr(r, 0.14f, 0.3f);
 	s->an_y = 0.76f;
 	s->an_dir = 1.0f;
@@ -1512,7 +1790,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	us_rng *r = &s->rng;
 	float day = w->daylight;
 	float winter = us_world_winter(w), spring = us_world_season_w(w, 0), summer = us_world_season_w(w, 1);
-	float hat = us_sat(a->hat);
+	/* the flow signals (springs with momentum, from the engine): gust = kick + low end, ripple = snare + mids,
+	 * shimmer = hats + air, flow = the whole current; drift is the music clock that carries every wave */
+	s->gu = us_sat((a->gust - 0.06f) * 1.08f);
+	s->ri = us_sat((a->ripple - 0.06f) * 1.08f);
+	s->sh = us_sat((a->shimmer - 0.06f) * 1.2f);
+	s->fl = us_sat((a->flow - 0.06f) * 1.08f);
+	s->dr = (float)fmod(a->drift, 10000.0);
+	float hat = s->sh;
 
 	/* ---- envelopes ---- */
 	s->lvl = us_approach(s->lvl, us_sat(a->level), a->level > s->lvl ? 0.12f : 0.6f, rdt);
@@ -1520,7 +1805,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	s->mid_env = us_approach(s->mid_env, us_sat(0.6f * a->mid + 0.5f * a->centroid * a->active), 0.3f, rdt);
 	s->air_env = us_approach(s->air_env, a->air, 0.25f, rdt);
 	s->swell_env = us_approach(s->swell_env, a->swell, 1.0f, rdt);
-	s->hat_env = us_approach(s->hat_env, hat, hat > s->hat_env ? 0.01f : 0.12f, rdt);
+	s->hat_env = us_approach(s->hat_env, hat, 0.1f, rdt);
 	for (int i = 0; i < US_NBANDS; i++) {
 		float bv = a->bands[i];
 		s->bandv[i] = us_approach(s->bandv[i], bv, bv > s->bandv[i] ? 0.06f : 0.4f, rdt);
@@ -1529,13 +1814,13 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	s->cur = us_approach(s->cur, curT, 2.0f, rdt);
 	s->T += dt;
 	s->si_ph += dt * (0.5f + 0.4f * s->lvl);
-	s->comb_ph += dt * (2.2f + 2.0f * s->air_env) + (a->hat_hit ? 1.2f : 0.0f);
+	s->comb_ph += dt * (2.2f + 2.0f * s->air_env + 6.0f * s->sh);
 	if (a->hat_hit)
 		s->hat_seed = s->hat_seed * 1664525u + 1013904223u;
 	float quiet = 1.0f - us_sat(1.6f * s->lvl);
 	float breath = 0.5f + 0.5f * sinf((float)ctx->t * (US_TAU / 8.0f));
 	/* how much of the abyss is lit */
-	float gain = 0.78f + 0.5f * s->lvl + 0.12f * quiet * breath + 0.08f * w->calm;
+	float gain = 0.74f + 0.4f * s->lvl + 0.3f * s->fl + 0.08f * quiet * breath + 0.08f * w->calm;
 
 	/* ---- jellies ---- */
 	int nj = 3 + (int)(4.0f * dens + 0.5f);
@@ -1546,16 +1831,19 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		s->kick_cool = 0.12f;
 	for (int i = 0; i < nj; i++) {
 		jelly_t *j = &s->j[i];
-		if (kick_now) {
-			/* every bell contracts together (a bell mid-stroke still flashes) */
-			if (j->age > 0.4f) {
-				j->age = 0.0f;
-				j->amp = 1.0f;
-			}
-			j->glow = 1.0f;
-			j->wave = 0.0f;
-			j->wave_a = 1.0f;
+		/* a kick draws the next stroke from any bell already near the end of its cycle (they fall into step
+		 * with the beat); the gust quickens and deepens every bell's own pulse in jelly_step */
+		if (kick_now && j->age > 0.45f * j->per) {
+			j->age = j->per;
+			j->kick_wave = 1;
 		}
+		else if (kick_now && j->wave > 0.8f) { /* a bell mid-stroke still sends a wave of light down its tentacles */
+			j->wave = 0.0f;
+			j->wave_a = 0.8f + 0.4f * us_sat(a->kick);
+		}
+		/* the bell's glow swells with the surge, rolling across the water from jelly to jelly */
+		float gw = s->gu * (0.55f + 0.45f * sinf(j->x * 4.0f - s->dr * 3.0f)) + 0.3f * s->fl;
+		j->glow = us_approach(j->glow, us_sat(gw), 0.2f, rdt);
 		float bk = us_lerp(s->bandv[j->band], s->bandv[j->band + 1], 0.5f);
 		j->band_k = us_approach(j->band_k, bk, 0.1f, rdt);
 		jelly_step(s, j, ctx, A, dt, s->cur);
@@ -1572,20 +1860,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		wv->age = 0;
 		wv->str = 0.7f + 0.3f * us_sat(a->snare);
 		wv->rmax = us_randr(r, 0.36f, 0.5f);
-		int ns = 110 + (int)(70 * dens);
-		for (int k = 0; k < ns; k++) {
-			spark_t *p = &s->sp[s->sp_i];
-			s->sp_i = (s->sp_i + 1) % MAXSP;
-			float an = US_TAU * (k + us_rand(r) * 0.6f) / ns;
-			float sp0 = wv->rmax / 0.28f * us_randr(r, 1.2f, 1.7f);
-			p->x = wv->x + cosf(an) * 0.012f;
-			p->y = wv->y + sinf(an) * 0.012f;
-			p->vx = cosf(an) * sp0;
-			p->vy = sinf(an) * sp0;
-			p->age = 0;
-			p->life = us_randr(r, 0.6f, 1.3f);
-			p->v = us_randr(r, 0.8f, 1.2f) * wv->str;
-		}
 	}
 	int snare_now = a->snare_hit && s->wv[(s->wv_i + MAXW - 1) % MAXW].age == 0.0f;
 	const wave_t *snw = &s->wv[(s->wv_i + MAXW - 1) % MAXW];
@@ -1609,30 +1883,23 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			/* the whole school bolts away from the flash */
 			float ax = s->lf_x - snw->x;
 			s->lf_head_to = ax >= 0 ? us_randr(r, -0.25f, 0.25f) : US_PI + us_randr(r, -0.25f, 0.25f);
-			s->lf_scare = 1.0f;
+			s->lf_scare_t = 1.0f;
 		}
-		s->lf_scare = us_approach(s->lf_scare, 0.0f, 0.9f, rdt);
+		/* the fright eases in and out: the school swells apart and quickens, then gathers again */
+		s->lf_scare_t = us_approach(s->lf_scare_t, 0.0f, 0.9f, rdt);
+		s->lf_scare = us_approach(s->lf_scare, s->lf_scare_t, 0.25f, rdt);
 		s->lf_head = us_approach(s->lf_head, s->lf_head_to, 1.2f - 0.9f * s->lf_scare, dt);
 		float spd = (0.016f + 0.012f * s->lvl) * (1.0f + 3.0f * s->lf_scare);
 		float cvx = cosf(s->lf_head) * spd, cvy = (ty - s->lf_y) * 0.15f;
 		s->lf_x += cvx * dt;
 		s->lf_y += cvy * dt;
 		s->lf_x = us_clampf(s->lf_x, 0.05f * A, 0.95f * A);
-		float hs_ = (float)(s->hat_seed & 0xffff);
 		float spread = 1.0f + 1.4f * s->lf_scare;
 		for (int i = 0; i < nlf; i++) {
 			lfish_t *f = &s->lf[i];
 			float tx = s->lf_x + f->sx * spread + 0.012f * us_noise2(f->seed * 40.0f, s->T * 0.2f);
 			float tyy = s->lf_y + f->sy * spread + 0.008f * us_noise2(f->seed * 40.0f + 7.0f, s->T * 0.2f);
 			float wvx = cvx + (tx - f->x) * 0.8f, wvy = cvy + (tyy - f->y) * 0.8f;
-			if (snare_now) {
-				float ax = f->x - snw->x, ay = f->y - snw->y;
-				float d = sqrtf(ax * ax + ay * ay) + 1e-4f;
-				float k = 0.12f + 0.25f * expf(-d * 3.0f);
-				f->vx += ax / d * k + us_randr(r, -0.03f, 0.03f);
-				f->vy += ay / d * k * 0.6f + us_randr(r, -0.02f, 0.02f);
-				f->flash = 1.0f;
-			}
 			float tau = 0.6f;
 			f->vx = us_approach(f->vx, wvx, tau, dt);
 			f->vy = us_approach(f->vy, wvy, tau, dt);
@@ -1647,10 +1914,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				f->dy = us_approach(f->dy, pitch, 0.15f, dt);
 			}
 			f->ph += dt * (6.0f + 140.0f * vl);
-			/* hats: a ripple of light runs through part of the school */
-			if (a->hat_hit && hash1(i, hs_) < 0.4f + 0.3f * hat)
-				f->flash = us_sat(f->flash + 0.55f + 0.3f * hat);
-			f->flash = us_approach(f->flash, 0.0f, 0.22f, rdt);
+			/* the ripple and the shimmer: a wave of light runs through the school, and it flares when frightened */
+			float wv = 0.5f + 0.5f * sinf(f->x * 9.0f - s->dr * 4.0f);
+			float ft = s->ri * wv * wv + 0.5f * s->sh * hash1(i, 3.0f) + 0.6f * s->lf_scare;
+			f->flash = us_approach(f->flash, us_sat(ft), 0.18f, rdt);
 		}
 	}
 
@@ -1665,9 +1932,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		b->rot += 0.03f * sinf(b->ph * 0.4f) * dt;
 		if (b->u < 0.03f || b->u > 0.97f)
 			b->dir = b->u < 0.03f ? 1.0f : -1.0f;
-		if (kick_now)
-			b->curl = 1.0f;
-		b->curl = us_approach(b->curl, 0.0f, 0.3f, rdt);
+		b->curl = us_approach(b->curl, gust_at(s, b->u * A), 0.3f, rdt);
 		/* the snare's flash: the green light runs out along every arm */
 		if (snare_now) {
 			b->fl_age = 0.0f;
@@ -1686,14 +1951,12 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		s->pig_ph += dt * 2.2f * walk;
 		if (fabsf(s->pig_face) > 0.8f)
 			s->pig_u += s->pig_face * 0.0035f * walk * dt / A;
-		if (kick_now)
-			s->pig_sq = 1.0f;
-		s->pig_sq = us_approach(s->pig_sq, 0.0f, 0.18f, rdt);
+		s->pig_sq = us_approach(s->pig_sq, 0.8f * gust_at(s, s->pig_u * A), 0.2f, rdt);
 	}
 
 	/* ---- the haze: the water lit by the animals' light ---- */
 	{
-		float base = 0.018f + (cr ? 0.05f : 0.045f) * s->lvl + 0.03f * s->swell_env;
+		float base = 0.016f + (cr ? 0.04f : 0.035f) * s->lvl + 0.03f * s->fl + 0.03f * s->swell_env;
 		for (int jy = 0; jy < HH; jy++) {
 			float y = (jy + 0.5f) / HH;
 			float top = (0.02f + 0.07f * day) * (1.0f - us_smooth(0.0f, 0.55f, y)); /* faint light from far above */
@@ -1726,8 +1989,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		}
 		for (int i = 0; i < MAXW; i++) {
 			wave_t *wv = &s->wv[i];
-			if (wv->age < 1.0f)
-				haze_blob(s, A, wv->x, wv->y, 0.08f + 0.8f * wv->rmax * (1.0f - expf(-wv->age / 0.2f)), (cr ? 0.14f + 0.14f * s->lvl : 0.16f) * wv->str * expf(-wv->age / 0.4f));
+			if (wv->age < 1.6f)
+				haze_blob(s, A, wv->x, wv->y, 0.08f + 0.8f * wv->rmax * (1.0f - expf(-wv->age / 0.6f)),
+					  (cr ? 0.06f + 0.06f * s->lvl : 0.05f) * wv->str * us_smooth(0.0f, 0.5f, wv->age) * expf(-wv->age / 0.8f));
 		}
 		if (cr)
 			haze_dither(s, c, A);
@@ -1738,7 +2002,6 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* ---- marine snow (far half first) ---- */
 	float snowk = us_sat(0.35f + 0.35f * dens + 0.3f * (w->pollen + w->bloom) * 0.5f + 0.25f * winter);
 	int nsn = (int)(MAXSN * snowk);
-	float hs = (float)(s->hat_seed & 0xffff);
 	for (int pass = 0; pass < 2; pass++)
 		for (int i = 0; i < nsn; i++) {
 			snow_t *n = &s->sn[i];
@@ -1746,7 +2009,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				continue;
 			float fall = (0.01f + 0.026f * n->z) * (1.0f + 0.3f * winter);
 			n->y += fall * dt;
-			n->x += (s->cur * (0.5f + n->z) + 0.002f * us_noise2(n->s * 30.0f, s->T * 0.1f)) * dt / A;
+			/* the surge sweeps the snow along in a rolling wave; the ripple stirs it */
+			float sx = n->x * A;
+			n->x += (s->cur * (0.5f + n->z) + 0.002f * us_noise2(n->s * 30.0f, s->T * 0.1f) + 0.05f * gust_at(s, sx) * (0.4f + n->z)) * dt / A;
+			n->y += 0.02f * s->ri * sinf(sx * 7.0f + n->s * 6.0f - s->dr * 3.0f) * (0.4f + n->z) * dt;
 			if (n->y > 1.02f) {
 				n->y -= 1.04f;
 				n->x = us_rand(r);
@@ -1757,8 +2023,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			float lit = haze_at(s, A, x, n->y);
 			float v = (0.08f + 0.19f * n->z) + 2.4f * lit * (0.4f + 0.6f * n->z);
 			v *= 0.85f + 0.3f * s->air_env * us_noise2(n->s * 50.0f, s->T * 2.0f);
-			if (hat > 0.02f && hash1(i, hs) < 0.16f)
-				v += 1.3f * hat * (0.4f + 0.6f * n->z);
+			if (hat > 0.02f && hash1(i, 5.0f) < 0.2f)
+				v += 1.1f * hat * (0.4f + 0.6f * n->z) * us_sat(0.2f + 0.9f * us_noise2(n->s * 40.0f, s->dr * 1.5f));
 			if (cr && (v < 0.22f || (i % 3 && hat < 0.05f)))
 				continue;
 			float rad = 0.0008f + 0.0018f * n->z;
@@ -1770,12 +2036,18 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	/* ---- the sea floor, vent, plume, tube worms ---- */
 	floor_draw(s, ctx, c, gain, day);
 	s->bass_env = us_approach(s->bass_env, a->bass, 0.3f, rdt);
-	seapens_draw(s, ctx, c, gain, s->bass_env);
+	bamboo(s, ctx, c, gain);
+	sponge_garden(s, ctx, c, gain, dens, 0);
+	anemones(s, ctx, c, gain, dens, 0);
+	tubeworms(s, ctx, c, 0.2f * A, 6 + (int)(8 * dens), 0.25f + 0.4f * s->fl, 0.035f, 5.0f); /* a cold seep */
 	for (int k = 0; k < NGS; k++)
 		sponge_draw(s, ctx, c, gain, k);
 	for (int i = 0; i < nbs; i++)
 		bstar_draw(s, &s->bs[i], ctx, c, gain);
 	pig_draw(s, ctx, c, gain);
+	seapens_draw(s, ctx, c, gain, s->bass_env);
+	sponge_garden(s, ctx, c, gain, dens, 1);
+	anemones(s, ctx, c, gain, dens, 1);
 
 	/* ---- the anglerfish ---- */
 	{
@@ -1797,10 +2069,10 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	{
 		float pk = us_sat(0.4f + 0.6f * dens) * (0.7f + 0.3f * (spring + summer) + 0.2f * w->reef);
 		int np = (int)(MAXPL * us_sat(pk));
-		float restv = 0.07f + 0.1f * s->lvl + 0.06f * s->swell_env;
+		float restv = 0.06f + 0.08f * s->lvl + 0.08f * s->fl + 0.06f * s->swell_env;
 		for (int i = 0; i < np; i++) {
 			plank_t *p = &s->pl[i];
-			p->x += s->cur * 0.3f * dt / A;
+			p->x += (s->cur * 0.3f + 0.025f * gust_at(s, p->x * A) + 0.012f * s->ri * sinf(p->y * 20.0f - s->dr * 4.0f)) * dt / A;
 			if (p->x < 0) p->x += 1;
 			if (p->x > 1) p->x -= 1;
 			float x = p->x * A, y = p->y;
@@ -1808,24 +2080,24 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				wave_t *wv = &s->wv[k];
 				if (wv->age > 1.6f)
 					continue;
-				float rr = wv->rmax * (1.0f - expf(-wv->age / 0.2f));
+				float rr = wv->rmax * (1.0f - expf(-wv->age / 0.6f));
 				float dx = x - wv->x, dy = y - wv->y;
 				float d = sqrtf(dx * dx + dy * dy);
 				float e = (d - rr) / 0.035f;
 				if (e > -1.0f && d < wv->rmax * 1.05f) {
 					/* the front flashes hardest; the cells it has passed keep a fading glow */
 					float f = e < 1.0f ? 1.2f * (1.0f - fabsf(e)) : 0.0f;
-					f = wv->str * f * (1.0f - 0.5f * wv->age);
-					if (f > p->fl)
-						p->fl = f;
-				} else if (e <= -1.0f && wv->age < 0.15f) {
-					float f = 0.6f * wv->str * (1.0f - wv->age / 0.15f) * hash1((int)(p->ph * 100.0f), (float)k);
+					f = 0.6f * wv->str * f * (1.0f - 0.5f * wv->age) * us_smooth(0.0f, 0.5f, wv->age);
 					if (f > p->fl)
 						p->fl = f;
 				}
 			}
 			p->fl = us_approach(p->fl, 0.0f, 0.35f, rdt);
-			float tw = restv * (0.5f + 0.5f * us_noise2(p->ph, s->T * 1.5f));
+			/* the ripple: slow bands of light roll through the plankton cloud */
+			float band = 0.5f + 0.5f * sinf(x * 6.0f + y * 3.0f - s->dr * 3.0f);
+			band *= band;
+			band *= band;
+			float tw = restv * (0.5f + 0.5f * us_noise2(p->ph, s->T * 1.5f)) + (0.6f * s->ri + 0.15f * s->fl) * band;
 			float v = tw + p->fl;
 			if (v < 0.03f || (cr && p->fl < 0.12f))
 				continue;
@@ -1869,36 +2141,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 
 	bokeh_draw(s, ctx, c, gain);
 
-	/* ---- the snare's sparks, bursting outward and fading ---- */
+	/* ---- the snare's ring of light spreading through the dark (it rises, then thins out) ---- */
 	if (!cr) {
 		for (int i = 0; i < MAXW; i++) {
 			wave_t *wv = &s->wv[i];
-			if (wv->age > 0.9f)
+			if (wv->age > 1.4f)
 				continue;
-			float rr = wv->rmax * (1.0f - expf(-wv->age / 0.2f));
-			us_ring(c, wv->x, wv->y, rr, 0.0012f, 0.22f * wv->str * (1.0f - wv->age / 0.9f), US_MAT_WATER);
-			if (wv->age < 0.3f)
-				halo(c, wv->x, wv->y, 0.09f, 0.75f * wv->str * (1.0f - wv->age / 0.3f), US_MAT_WATER);
-		}
-	}
-	for (int i = 0; i < MAXSP; i++) {
-		spark_t *p = &s->sp[i];
-		if (p->age >= p->life)
-			continue;
-		p->age += rdt;
-		float drag = expf(-rdt / 0.22f);
-		float ox = p->x, oy = p->y;
-		p->vx *= drag;
-		p->vy *= drag;
-		p->x += p->vx * rdt * 0.42f;
-		p->y += p->vy * rdt * 0.42f;
-		float f = p->age / p->life;
-		float v = p->v * (1.0f - f) * (0.75f + 0.25f * sinf(p->age * 40.0f + i));
-		if (cr)
-			us_point(c, p->x, p->y, 0.003f, v, US_MAT_WATER);
-		else {
-			ln(c, 0, ox, oy, p->x, p->y, 0.0012f, v * 0.7f, US_MAT_WATER);
-			us_point(c, p->x, p->y, 0.002f, v, US_MAT_WATER);
+			float rr = wv->rmax * (1.0f - expf(-wv->age / 0.6f));
+			us_ring(c, wv->x, wv->y, rr, 0.0012f, 0.1f * wv->str * us_smooth(0.0f, 0.5f, wv->age) * (1.0f - wv->age / 1.4f), US_MAT_WATER);
 		}
 	}
 	c->blend = US_BLEND_MAX;
