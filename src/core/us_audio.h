@@ -27,6 +27,16 @@ typedef struct us_audio {
 	float silence;  /* seconds of near-silence */
 	float active;   /* 0..1, eases to 1 while audio is present */
 	float bands[US_NBANDS]; /* log-spaced spectrum 30 Hz..16 kHz, auto-gained; ~0 where the mix is empty */
+
+	/* Flow signals (filled by the engine from the reactivity-scaled features, see us_flow.h). Springs with
+	 * momentum: drums push them, they glide and settle, never step more than 0.15 in a 60 fps frame, and
+	 * idle gently (> 0) in silence. Use these for motion; use *_hit only to spawn things. */
+	float flow;     /* overall energy: the current everything rides (rise ~0.3 s, settles over ~1.5 s) */
+	float gust;     /* kick + low end: wind gusts, surges, swells (~1-2 s release) */
+	float ripple;   /* snare + mids: ripples, flutters, mid-height sway (~0.5 s) */
+	float shimmer;  /* hats + highs/air: glints, leaf flicker, sparkle (~0.3 s) */
+	float gust_dir; /* -1..1, slow wandering direction the wind leans (nudged by stereo width) */
+	double drift;   /* music clock (seconds-ish): advances at 0.2 + flow per sim second, never stops */
 } us_audio;
 
 typedef struct us_analyzer us_analyzer;

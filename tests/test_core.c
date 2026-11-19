@@ -2,6 +2,8 @@
 #include "core/us_journey.h"
 #include "../src/core/us_scene.h"
 #include "../src/core/us_math.h"
+#include "../src/core/us_flow.h"
+#include <math.h>
 #include <stdio.h>
 #include <time.h>
 #include <stdlib.h>
@@ -304,6 +306,152 @@ static void test_world(void)
 	CHECK(sum > 0.7f && sum < 1.3f, "season weights sum %.2f", sum);
 }
 
+
+/* ---- us_flow: momentum signals ---- */
+#define FDT (1.0f / 60.0f)
+static float *flow_sig(us_audio *a, int k)
+{
+	return k == 0 ? &a->flow : k == 1 ? &a->gust : k == 2 ? &a->ripple : &a->shimmer;
+}
+static const char *flow_name[4] = {"flow", "gust", "ripple", "shimmer"};
+
+/* strong drums on every 15th frame, decaying x0.8/frame; everything loud */
+static void hot_input(us_audio *a, int f)
+{
+	float env = powf(0.8f, (float)(f % 15));
+	memset(a, 0, sizeof(*a));
+	a->level = 1;
+	a->onset = env;
+	a->kick = a->snare = a->hat = env;
+	a->sub = a->bass = a->lowmid = a->mid = a->high = a->air = 1;
+	a->kick_hit = a->snare_hit = a->hat_hit = a->beat = (f % 15) == 0;
+	a->swell = 1;
+	a->width = 0.5f;
+	a->active = 1;
+}
+
+/* runs `frames` of hot input; returns per-signal peaks; checks the per-frame step limit */
+static void flow_hot_run(us_flow *f, int frames, float sim_dt, float peak[4], float at18[4], int *step_fail)
+{
+	float prev[4] = {0};
+	for (int i = 0; i < frames; i++) {
+		us_audio a;
+		hot_input(&a, i);
+		us_flow_update(f, &a, FDT, sim_dt);
+		for (int k = 0; k < 4; k++) {
+			float v = *flow_sig(&a, k);
+			if (i > 0 && fabsf(v - prev[k]) > 0.15f + 1e-5f)
+				(*step_fail)++;
+			if (v > peak[k])
+				peak[k] = v;
+			if (i == 18)
+				at18[k] = v;
+			prev[k] = v;
+		}
+		CHECK(a.gust_dir >= -1 && a.gust_dir <= 1, "gust_dir %f out of range", a.gust_dir);
+	}
+}
+
+static void test_flow_smooth_hot(void)
+{
+	us_flow f;
+	us_flow_reset(&f);
+	float peak[4] = {0}, at18[4] = {0};
+	int steps = 0;
+	flow_hot_run(&f, 8 * 60, FDT, peak, at18, &steps);
+	CHECK(steps == 0, "flow signals stepped > 0.15 in one frame %d times", steps);
+	for (int k = 0; k < 4; k++)
+		CHECK(peak[k] > 0.4f, "%s never rose on a loud hot mix: peak %.2f", flow_name[k], peak[k]);
+}
+
+static void test_flow_rise(void)
+{
+	us_flow f;
+	us_flow_reset(&f);
+	float peak[4] = {0}, at18[4] = {0};
+	int steps = 0;
+	flow_hot_run(&f, 8 * 60, FDT, peak, at18, &steps);
+	for (int k = 0; k < 4; k++)
+		CHECK(at18[k] >= 0.6f * peak[k], "%s too slow: %.2f at 0.3 s vs peak %.2f", flow_name[k], at18[k],
+		      peak[k]);
+}
+
+static void test_flow_silence_idle(void)
+{
+	us_flow f;
+	us_flow_reset(&f);
+	float peak[4] = {0}, at18[4] = {0};
+	int steps = 0;
+	flow_hot_run(&f, 8 * 60, FDT, peak, at18, &steps);
+	us_audio a;
+	memset(&a, 0, sizeof(a));
+	us_flow_update(&f, &a, FDT, FDT);
+	double d0 = a.drift, dprev = a.drift;
+	int stuck = 0;
+	for (int i = 0; i < 6 * 60; i++) {
+		memset(&a, 0, sizeof(a));
+		us_flow_update(&f, &a, FDT, FDT);
+		if (!(a.drift > dprev))
+			stuck++;
+		dprev = a.drift;
+	}
+	for (int k = 0; k < 4; k++) {
+		float v = *flow_sig(&a, k);
+		CHECK(v > 0 && v <= 0.15f, "%s after 6 s silence = %.3f (want gentle idle in (0, 0.15])", flow_name[k], v);
+	}
+	CHECK(a.drift - d0 >= 0.2 * 6 - 1e-3, "drift advanced only %.3f in 6 s of silence", a.drift - d0);
+	CHECK(stuck == 0, "drift stood still on %d silent frames", stuck);
+}
+
+static void test_flow_slow_speed(void)
+{
+	us_flow f;
+	us_flow_reset(&f);
+	float peak[4] = {0}, at18[4] = {0}, prevd = -1;
+	int steps = 0, stuck = 0;
+	for (int i = 0; i < 4 * 60; i++) {
+		us_audio a;
+		hot_input(&a, i);
+		us_flow_update(&f, &a, FDT, 0.2f * FDT);
+		if (!(a.drift > prevd))
+			stuck++;
+		prevd = (float)a.drift;
+		float v = a.flow;
+		if (v > peak[0])
+			peak[0] = v;
+		if (i == 18)
+			at18[0] = v;
+	}
+	(void)steps;
+	CHECK(stuck == 0, "drift stalled at Speed x0.2 on %d frames", stuck);
+	CHECK(at18[0] >= 0.6f * peak[0], "flow slowed by the Speed macro: %.2f at 0.3 s vs peak %.2f", at18[0], peak[0]);
+}
+
+static void test_flow_nan(void)
+{
+	us_flow f;
+	us_flow_reset(&f);
+	int bad = 0;
+	for (int i = 0; i < 120; i++) {
+		us_audio a;
+		hot_input(&a, i);
+		if (i < 60) {
+			float junk = (i & 1) ? NAN : INFINITY;
+			a.level = a.onset = a.kick = a.snare = a.hat = junk;
+			a.sub = a.bass = a.lowmid = a.mid = a.high = a.air = a.width = -junk;
+		}
+		us_flow_update(&f, &a, FDT, FDT);
+		for (int k = 0; k < 4; k++) {
+			float v = *flow_sig(&a, k);
+			if (!isfinite(v) || v < 0 || v > 1)
+				bad++;
+		}
+		if (!isfinite(a.gust_dir) || a.gust_dir < -1 || a.gust_dir > 1 || !isfinite(a.drift))
+			bad++;
+	}
+	CHECK(bad == 0, "non-finite audio leaked into flow outputs %d times", bad);
+}
+
 static void test_scenes(void)
 {
 	us_analyzer *an = us_analyzer_create();
@@ -396,6 +544,11 @@ int main(void)
 	test_canvas_torture();
 	test_world_corrupt();
 	test_world();
+	test_flow_smooth_hot();
+	test_flow_rise();
+	test_flow_silence_idle();
+	test_flow_slow_speed();
+	test_flow_nan();
 	test_scenes();
 	test_journey();
 	if (fails) {
