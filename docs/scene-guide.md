@@ -28,14 +28,33 @@ const us_scene_vt us_scene_<id> = {"<id>", "<Name>", <default trails 0..1>, crea
 
 - `ctx->dt` simulation dt (already × speed macro). `ctx->real_dt` wall dt (use for audio envelopes).
 - `ctx->a` (`us_audio`, already × reactivity): `sub bass lowmid mid high air level swell onset beat kick
-  snare hat kick_hit snare_hit hat_hit centroid width silence active bands[32]` — see `core/us_audio.h`.
+  snare hat kick_hit snare_hit hat_hit centroid width silence active bands[32]` plus the flow signals
+  `flow gust ripple shimmer gust_dir drift` — see `core/us_audio.h`.
   `kick`/`snare`/`hat` are drum envelopes from separate detectors (notes and steady noise don't fire them);
   `*_hit` and `beat` are 1-frame flags; `onset` is a broadband decaying envelope. `swell` is phrase-scale
   loudness (~8 s). Regions and bands read low where the mix holds nothing.
-- Give kick, snare and hats each a distinct, visible answer, and make louder mean more light/life.
-  Check with `python3 tools/reactivity.py <scene>` (targets: kickX ≥ 2, snareX ≥ 1.8, hatX ≥ 1.4,
-  brightness correlating with loudness on the ambient and piano tracks, calm in the techno track's gap).
-  Keep the baseline motion low (dMed ~0.5–4): constant churn hides every reaction.
+- **Flow signals (use these for motion).** The engine adds springs with momentum to `ctx->a`:
+
+  | field | driven by | use it for |
+  |---|---|---|
+  | `flow` | overall level + hits | the current everything rides: overall sway amount, growth pace, light |
+  | `gust` | kick + low end | wind gusts, surges, swells, big slow pushes (~1–2 s release) |
+  | `ripple` | snare + mids | ripples, flutters, mid-height sway (~0.5 s) |
+  | `shimmer` | hats + highs/air | glints, leaf flicker, sparkle density (~0.3 s) |
+  | `gust_dir` | slow noise + stereo width | which way the wind leans (-1..1) |
+  | `drift` | music clock (double) | phase for noise/waves: `us_noise2(x, drift * k)`, so motion speeds up with the music |
+
+  They never step more than 0.15 in a frame and idle gently (~0.06) in silence; `drift` never stops.
+- **Flowing, not twitching.** Drums answer through gust/ripple/shimmer, never by setting a position, size or
+  brightness directly from `kick`/`snare`/`hat`/`onset`. Use `*_hit`/`beat` only to *spawn* something (a fish
+  leaps, a seed lets go, a bird takes off) whose own motion is then smooth. Prefer travelling waves (phase
+  offset by position: `sin(x * k - drift * w)`) over everything swaying in unison.
+- Make louder mean more light, motion and life. Check with `python3 tools/reactivity.py <scene>` and compare
+  against `docs/superpowers/plans/round8-baseline.txt`. Targets: TBD after pilot (follow, jerk vs baseline,
+  isolated-drum lifts, gapCalm < 1).
+- **Nature only.** No people, figures, buildings, fences, lights, signs or vehicles. Animals have real bodies.
+- **Ink fills.** Dense plants and creatures are dark-filled (darker than what's behind, hiding it) with a
+  fine bright hairline rim, so layers read in depth. Pixel keeps solid silhouettes.
 - `ctx->p->density` (0..1, default 0.5): how much stuff. Must visibly change the scene and stay sane at 0 and 1.
 - `ctx->w` the shared world (`core/us_world.h`). READ fields freely. WRITE only via
   `us_world_add(w, &w->field, rate_per_second, ctx->dt)`. Respect the design table's read/write roles.

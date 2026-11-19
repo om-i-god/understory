@@ -90,6 +90,9 @@ Bass/Mid/High gain · Link to shared world · World speed · Reset world · Seed
   pixel-identical and makes every scene verifiable without OBS.
 - 17 scenes (see README); seasons are a world layer.
 - 3-macro contract (density/speed/reactivity), echoing the modkit convention.
+- Round 8 (user: "flowing"): motion rides flow signals (`core/us_flow`, one per engine) — springs with
+  momentum fed by the reactivity-scaled features, so drums push the scene and it glides and settles rather
+  than popping. Scenes are nature only (no people or man-made things) and lush within their biome.
 - World steps once per video frame regardless of how many sources are live; each live scene adds
   its own contributions.
 - macOS bundle built against `libobs.framework` inside `/Applications/OBS.app`, headers from the
