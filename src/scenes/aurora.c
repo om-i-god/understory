@@ -1788,7 +1788,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				float u = (px + 0.5f) / S / A;
 				float gap = us_noise2(u * 4.3f, 7.7f) + 0.12f;
 				float hum = us_sat(0.5f + 0.9f * us_noise2(u * 2.6f, 3.1f)); /* the shore's hummocks */
-				top[px] = gap < -0.5f ? SHORE + 0.001f : SHORE - (0.006f + 0.01f * hum) * (0.7f + 0.3f * us_noise2(u * 31.0f, 1.9f)) - 0.004f * us_sat(gap + 0.5f);
+				top[px] = gap < -0.5f ? SHORE + 0.001f : SHORE - (0.012f + 0.014f * hum) * (0.75f + 0.25f * us_noise2(u * 31.0f, 1.9f)) - 0.004f * us_sat(gap + 0.5f);
 			}
 			for (int i = 0; i < s->ntr; i++) {
 				spruce_t *t = &s->tr[i];
@@ -1813,14 +1813,14 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				}
 			}
 			/* young spires fill the stands between the tall trees, so the band reads as forest, not hedge */
-			int nfill = (int)(70 + 90 * ctx->p->density);
+			int nfill = (int)(150 + 170 * ctx->p->density);
 			for (int i = 0; i < nfill; i++) {
 				float fx = (i + hash1(i, 3.3f)) / nfill;
 				float gap = us_noise2(fx * 4.3f, 7.7f) + 0.12f;
 				if (gap < -0.42f)
 					continue;
 				float hum = us_sat(0.5f + 0.9f * us_noise2(fx * 2.6f, 3.1f));
-				float th = (0.014f + 0.016f * hash1(i, 5.1f)) * (1.0f + 0.9f * hum), tw = th * 0.32f;
+				float th = (0.02f + 0.02f * hash1(i, 5.1f)) * (1.0f + 0.9f * hum), tw = th * 0.38f;
 				float ax = fx * A + 0.04f * gust_at(s, fx * A) * th, ay = SHORE + 0.002f - th;
 				int p0 = (int)floorf((ax - tw) * S), p1 = (int)ceilf((ax + tw) * S);
 				for (int px = p0 < 0 ? 0 : p0; px <= p1 && px < W; px++) {
@@ -1832,7 +1832,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 						top[px] = y;
 				}
 			}
-			int fv = 4, rv = 0;
+			int fv = 17, rv = 5;
 			for (int px = 0; px < W; px++) {
 				int y0 = (int)floorf(top[px] * S);
 				int ry = sy + (int)((SHORE - top[px]) * 0.75f * S + 0.5f);
@@ -1850,9 +1850,9 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 				if (top[px] > SHORE - 0.0005f && top[px - 1] > SHORE - 0.0005f)
 					continue;
 				float g = us_sat(glow[(int)((float)px / W * 63.0f)] * strength * 0.25f);
-				rim(c, x0, top[px - 1], x1, top[px], us_sat(tv * 0.85f + g), US_MAT_LEAF);
+				rim(c, x0, top[px - 1], x1, top[px], us_sat(tv * 0.22f + 0.5f * g), US_MAT_LEAF);
 				float r0 = SHORE + (SHORE - top[px - 1]) * 0.75f, r1 = SHORE + (SHORE - top[px]) * 0.75f;
-				rim(c, x0, r0, x1, r1, (tv * 0.85f + g) * 0.3f, US_MAT_LEAF);
+				rim(c, x0, r0, x1, r1, (tv * 0.22f + 0.5f * g) * 0.3f, US_MAT_LEAF);
 			}
 		}
 		us_line(c, 0, SHORE, A, SHORE, 0.0012f, ctx->crisp ? 0.1f : 0.35f, ctx->crisp ? US_MAT_WATER : US_MAT_EARTH);
