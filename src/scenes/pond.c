@@ -3,20 +3,25 @@
  * Under the surface a slow caustic light network (the Voronoi edges of a drifting, warped cellular net)
  * lies on the bed, gathered in the sun's reflection and fading to a faint web away from it; koi drift
  * through it and hide it where they pass. Lily pads (solid, notched, veined) and their lotus flowers are the
- * focal points; water striders skate in bursts, dimpling the surface; reed clumps fringe the bank. Around
- * the water: grassy banks, pebbles at the waterline, ferns and marsh flowers, a wooden jetty, and a tree
- * leaning out over the pond whose shade dims the caustics and whose weeping twigs dimple the surface. Deep
- * winter puts an ice skin on the pond: muted rings, dim light, crack lines that creak further on kicks.
+ * focal points; water striders skate in bursts, dimpling the surface. The margin is lush: reed beds and rush
+ * tussocks fringe the water, mossy cushions line the lip, flag irises stand in the shallows, duckweed rafts
+ * cover the quiet coves, and the banks are thick with ferns, broad-leaved marsh plants, clover and scrub. A
+ * great weeping willow leans out over the pond from one corner (its shade dims the caustics, its trailing
+ * curtain dimples the surface) and a younger one from another; a mossy fallen log reaches into the water from
+ * the far bank. Deep winter puts an ice skin on the pond: muted rings, dim light, crack lines.
  *
- * Audio, one answer per part of the music:
- *   kick  -> a lily pad dips, a sharp ring spreads from under it, a front of focused light sweeps out
- *            across the bed from it and the whole net surges for an instant; koi dart.
- *   snare -> a splash: the frog kicks off its pad (or a fish breaks the surface), a crown of spray, the drops
- *            pattering back as a shiver of dimples; nearby pads lurch; a dragonfly darts.
- *   hats  -> a scatter of sun glints in the sun's reflection; a strider strokes.
+ * Audio (flowing: the drums feed the core flow springs and everything moves on those):
+ *   gust (kick + low end) -> the willow curtains, reeds, irises and ferns lean downwind in a front that rolls
+ *            across the pond; the light on the bed swells and the koi surge; the turtle strokes.
+ *   ripple (snare + mids) -> the leaves and blades flutter, drops patter off the willows and reeds onto the
+ *            water; the pads rock.
+ *   shimmer (hats + air) -> sun glints in the sun's reflection.
+ *   The hits themselves only spawn: a kick drops a ring from under a pad and sends a front of light out
+ *            across the bed; a snare is a splash (the frog kicks off its pad, or a fish breaks the surface) and
+ *            can set the heron striking or a dragonfly darting; a hat sends a strider stroking.
  *   level / swell -> the light on the water (quiet = glassy and dim); bass focuses it; tonal onsets with no
- *            drum (bells, piano) drop single soft rings; bands nod the reeds and open the lotuses; mids
- *            rock the pads; width brings the breeze (riffles, fronds); low mids rustle leaves loose.
+ *            drum (bells, piano) drop single soft rings; bands nod the reeds and open the lotuses; width
+ *            brings the breeze (riffles); low mids rustle leaves loose.
  * World: reads water_level (pond size), insects (striders), season (ice, autumn leaves, lotus flowers
  *        in summer, pads die back in winter), daylight (caustic strength, the sun's place). Writes a little
  *        moisture.
@@ -32,18 +37,18 @@
 #define CGH 20
 #define NB 128 /* pond boundary samples */
 #define MAX_RINGS 72
-#define MAX_PADS 16
+#define MAX_PADS 20
 #define MAX_STRIDERS 14
 #define MAX_KOI 4
 #define KOI_N 10
-#define MAX_CLUMPS 26
+#define MAX_CLUMPS 44
 #define MAX_CRACKS 7
 #define CRACK_N 36
 #define MAX_LEAVES 14
 #define BLIT_WMAX 4096
 #define MAX_STRANDS 60 /* the overhanging tree's weeping fringe */
 #define TREE_V 48
-#define MAX_FERNS 12
+#define MAX_FERNS 22
 #define MAX_PEBBLES 70
 #define MAX_TUFTS 260
 #define MAX_DF 3      /* dragonflies */
@@ -53,10 +58,10 @@
 #define MAX_PULSES 4  /* kick: fronts of focused light sweeping out across the bed */
 #define MAX_SPLASH 4  /* snare: splashes (spray crown + a shiver of dimples) */
 #define MAX_IRIS 12   /* flag irises in the shallows along the bank */
-#define MAX_ROS 10    /* broad-leaved marsh plants (rosettes of round leaves) back on the bank */
+#define MAX_ROS 18    /* broad-leaved marsh plants (rosettes of round leaves) back on the bank */
 #define MAX_MOSS 640  /* clover / moss sprigs carpeting the bank */
-#define MAX_DUCK 6    /* duckweed rafts in the quiet coves */
-#define DUCK_N 48
+#define MAX_DUCK 10   /* duckweed rafts in the quiet coves */
+#define DUCK_N 72
 
 typedef struct {
 	float x, y, r, speed, amp, age, life;
@@ -66,7 +71,7 @@ typedef struct {
 typedef struct {
 	float u, y, R, rot, notch, vx, vy, vr, bob, bph, flower;
 	float rock, rph, open; /* mid-driven rocking; lotus opening (one spectrum band each) */
-	float jolt, jdir;      /* a snare splash nearby: the pad lurches on the wave and settles */
+	float jolt, jdir, jt;  /* a snare splash nearby: the pad lurches on the wave (eased toward jt) and settles */
 } pad_t;
 
 typedef struct {
@@ -75,7 +80,7 @@ typedef struct {
 
 typedef struct {
 	float u, y, hd, speed, ph, len, turn;
-	float dart, dturn; /* kick: a tail flick and a darting turn, easing out */
+	float dart, dturn, dtgt; /* kick: a surge and a darting turn, easing in and out */
 	float sx[KOI_N], sy[KOI_N];
 	uint8_t mat;
 } koi_t;
@@ -99,7 +104,7 @@ typedef struct {
 } fly_t;
 
 typedef struct {
-	float x, y, e, L;
+	float x, y, e, L, age, life; /* e: peak brightness; it glints in and out over its life */
 } glint_t;
 
 typedef struct {
@@ -146,7 +151,7 @@ typedef struct {
 	float wx, wy; /* willow trunk */
 	float sa[MAX_STRANDS], sl[MAX_STRANDS], sph[MAX_STRANDS], sr0[MAX_STRANDS], wR;
 	float lob[TREE_V];
-	float jth; /* the jetty's bearing */
+	float jth; /* the fallen log's bearing on the bank */
 	float fx[MAX_FERNS], fy[MAX_FERNS], fs[MAX_FERNS], fph[MAX_FERNS];
 	int nfern;
 	float pb_th[MAX_PEBBLES], pb_k[MAX_PEBBLES], pb_r[MAX_PEBBLES], pb_a[MAX_PEBBLES];
@@ -183,6 +188,11 @@ typedef struct {
 	int nro;
 	float mo_x[MAX_MOSS], mo_y[MAX_MOSS], mo_a[MAX_MOSS];
 	float dk_th[MAX_DUCK], dk_k[MAX_DUCK], dk_dx[MAX_DUCK][DUCK_N], dk_dy[MAX_DUCK][DUCK_N];
+	/* the flow, per frame: gust lean (a front rolling across the pond, see gust_at), ripple flutter, the music
+	 * clock, the eased gust / ripple / shimmer (0..1 above idle) and the wind's direction */
+	float bow, rat, drift, gu, ri, shm, wdx, wdy;
+	float glint_acc, drop_acc, kf_t, cen_env, wind_env;
+	float w2x, w2y, w2R; /* a younger willow in another corner */
 } st_t;
 
 static void *create(uint32_t seed)
@@ -445,8 +455,7 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 			float th = US_TAU * v / TREE_V;
 			st->lob[v] = 1.0f + 0.06f * cosf(2 * th + st->so) + 0.05f * cosf(3 * th + 1.3f * st->so) + 0.08f * fabsf(sinf(4.5f * th + st->so));
 		}
-		/* the jetty juts in from a side away from the tree */
-		/* on the long side opposite the tree, a little toward the far end */
+		/* a fallen log reaches into the water from the long side opposite the tree, a little toward the far end */
 		st->jth = (sinf(bth) < 0 ? 1.0f : -1.0f) * US_PI * 0.5f + (cosf(bth) < 0 ? -1.0f : 1.0f) * (sinf(bth) < 0 ? -1.0f : 1.0f) * us_randr(r, 0.15f, 0.45f);
 		/* a dome of hanging strands seen from above: they start across the crown (most near its rim) and
 		 * cascade outward past it */
@@ -467,7 +476,7 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 			int ok = 1;
 			for (int k = 0; k < st->nfern && ok; k++) {
 				float ex = x - st->fx[k], ey = y - st->fy[k];
-				ok = ex * ex + ey * ey > 0.012f;
+				ok = ex * ex + ey * ey > 0.0075f;
 			}
 			if (!ok)
 				continue;
@@ -510,7 +519,34 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 		float A = st->A, rx, ry;
 		pond_radii(st, &rx, &ry);
 		float wth = atan2f((st->wy - 0.5f) / ry, (st->wx - A * 0.5f) / rx);
-		/* the heron's beat: a stretch of shallows well away from the willow and the jetty, fully in frame */
+		/* the other corners: a younger willow in the one with the most bank, the fallen log in the next */
+		{
+			float cq[4], cxk[4], cyk[4];
+			for (int k = 0; k < 4; k++) {
+				cxk[k] = (k & 1) ? A * 0.96f : A * 0.04f;
+				cyk[k] = (k & 2) ? 0.94f : 0.06f;
+				float dx = cxk[k] - st->wx, dy = cyk[k] - st->wy;
+				cq[k] = dx * dx + dy * dy < 0.36f ? -1.0f : pond_q(st, cxk[k], cyk[k]) + 0.1f * us_rand(lr);
+			}
+			int b1 = -1, b2 = -1;
+			for (int k = 0; k < 4; k++)
+				if (cq[k] > 0 && (b1 < 0 || cq[k] > cq[b1]))
+					b1 = k;
+			for (int k = 0; k < 4; k++)
+				if (k != b1 && cq[k] > 0 && (b2 < 0 || cq[k] > cq[b2]))
+					b2 = k;
+			st->w2R = 0.0f;
+			if (b1 >= 0) { /* stand it back on the bank, leaning toward the water */
+				float th2 = atan2f((cyk[b1] - 0.5f) / ry, (cxk[b1] - A * 0.5f) / rx);
+				pond_pt(st, th2, 1.1f, &st->w2x, &st->w2y);
+				st->w2x = us_clampf(st->w2x, A * 0.05f, A * 0.95f);
+				st->w2y = us_clampf(st->w2y, 0.06f, 0.94f);
+				st->w2R = us_randr(lr, 0.075f, 0.095f);
+			}
+			if (b2 >= 0) /* the log lies toward this corner */
+				st->jth = atan2f((cyk[b2] - 0.5f) / ry, (cxk[b2] - A * 0.5f) / rx);
+		}
+		/* the heron's beat: a stretch of shallows well away from the willow and the log, fully in frame */
 		float best = -1.0f;
 		st->hr_home = 0.0f;
 		for (int k = 0; k < 64; k++) {
@@ -526,10 +562,6 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 			}
 		}
 		st->hr_th = st->hr_to = st->hr_home;
-		st->hr_slant = us_randr(lr, 0.25f, 0.55f) * (us_rand(lr) < 0.5f ? -1.0f : 1.0f);
-		st->hr_neck = st->hr_ntgt = 0.45f;
-		st->hr_st = -1.0f;
-		st->hr_idle = us_randr(lr, 2.0f, 5.0f);
 		/* the turtle */
 		pond_pt(st, us_rand(lr) * US_TAU, us_randr(lr, 0.2f, 0.5f), &st->tt_x, &st->tt_y);
 		st->tt_hd = us_rand(lr) * US_TAU;
@@ -610,6 +642,8 @@ static void init_scene(st_t *st, const us_ctx *ctx)
 }
 
 static void carve_disc(us_canvas *c, float x, float y, float R, float keep, const float *lob);
+static float gust_at(const st_t *st, float x, float y);
+static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t mat);
 static void leaf_shape(us_canvas *c, int crisp, float x, float y, float rot, float size, float v, uint8_t mat);
 
 /* lily pad: notched disc. crisp -> filled fan; ink -> the pad hides the light beneath it, a faint wash of
@@ -749,7 +783,7 @@ static float pulse_at(const st_t *st, float x, float y)
 		float q = (sqrtf(dx * dx + dy * dy) - p->r) * 10.0f; /* front half-width ~0.1 */
 		if (q > -1.0f && q < 1.0f) {
 			float u = 1.0f - q * q;
-			b += p->e * u * u;
+			b += p->e * u * u * us_sat((p->r - 0.02f) * 4.0f);
 		}
 	}
 	return b;
@@ -1129,7 +1163,8 @@ static void draw_banks(us_canvas *c, st_t *st, const us_ctx *ctx, float wind, in
 			for (int k = 0; k < nl; k++) {
 				float hk = sinf(k * 5.71f + i * 2.9f) * 43758.5f;
 				hk -= floorf(hk);
-				float sway = (0.02f + 0.1f * wind) * us_noise2(st->wind_t * 0.12f + k * 0.9f, i * 2.3f);
+				float sway = (0.02f + 0.1f * wind) * us_noise2(st->wind_t * 0.12f + k * 0.9f, i * 2.3f) + 0.8f * gust_at(st, cx, cy) +
+					     1.5f * st->rat * sinf(k * 1.9f);
 				float an = st->ro_ph[i] + US_TAU * (k + 0.3f * hk) / nl + sway;
 				float LR = S * (0.45f + 0.25f * hk), dist = S * (0.42f + 0.2f * hk);
 				float lx = cx + cosf(an) * dist, ly = cy + sinf(an) * dist;
@@ -1189,7 +1224,8 @@ static void draw_banks(us_canvas *c, st_t *st, const us_ctx *ctx, float wind, in
 			float x, y;
 			pond_pt(st, st->ir_th[i], st->ir_k[i], &x, &y);
 			float inward = atan2f(0.5f - y, A * 0.5f - x);
-			float sway = (0.02f + 0.1f * wind) * us_noise2(st->wind_t * 0.15f + i * 1.7f, 4.4f);
+			float sway = (0.02f + 0.1f * wind) * us_noise2(st->wind_t * 0.15f + i * 1.7f, 4.4f) +
+				     gust_at(st, x, y) * 1.6f * (st->wdy * cosf(inward) - st->wdx * sinf(inward)) + 2.0f * st->rat;
 			for (int f = 0; f < 3; f++) {
 				float fan = st->ir_ph[i] + f * 1.15f + sway;
 				float ox = x + cosf(st->ir_ph[i] + f * 2.2f) * 0.006f, oy = y + sinf(st->ir_ph[i] + f * 2.2f) * 0.006f;
@@ -1240,11 +1276,15 @@ static void draw_banks(us_canvas *c, st_t *st, const us_ctx *ctx, float wind, in
 			float cx = st->fx[i], cy = st->fy[i], S = st->fs[i] * (0.75f + 0.25f * green);
 			float hand = (i & 1) ? 1.0f : -1.0f;
 			int nfr = 5 + (i % 3);
+			if (!crisp) /* the rosette's shade: it hides the grass and clover beneath */
+				fill_disc(c, cx, cy, S * 0.75f, 0.02f, fm);
 			for (int k = 0; k < nfr; k++) {
 				float hk = sinf(k * 7.13f + i * 3.7f) * 43758.5f;
 				hk -= floorf(hk);
 				float a0 = st->fph[i] + US_TAU * (k + 0.55f * hk) / nfr;
 				float sway = (0.06f + 0.3f * wind) * us_noise2(st->wind_t * 0.6f + k * 0.7f, i * 3.1f);
+				/* the gust front bends the fronds downwind (across this one's line), the ripple flutters them */
+				sway += gust_at(st, cx, cy) * 2.6f * (st->wdy * cosf(a0) - st->wdx * sinf(a0)) + 4.0f * st->rat * sinf(k * 2.3f + i);
 				float L = S * (0.6f + 0.75f * hk);
 				float curl = hand * (0.8f + 0.7f * hk) + sway; /* total bend along the frond, radians */
 				const int NS = crisp ? 6 : 11;
@@ -1334,49 +1374,428 @@ static void carve_disc(us_canvas *c, float x, float y, float R, float keep, cons
 	}
 }
 
-/* a wooden jetty out over the water, and a tree leaning over the pond from the bank: its shade dims the
+/* ---- lush: helpers ---------------------------------------------------------------
+ * Dense growth is drawn dark-filled (it hides the lines behind it) with a fine lit rim in Ink, and as solid
+ * silhouettes a step above the bank on the pixel grid. Everything leans with the gust front as it rolls across
+ * the pond (gust_at) and flutters with the ripple. */
+
+/* the gust lean at (x, y): a front that rolls across the pond with the music clock, so the plants bow in a
+ * travelling wave rather than all at once (as in the meadow) */
+static float gust_at(const st_t *st, float x, float y)
+{
+	return st->bow * (0.55f + 0.45f * sinf((x * st->wdx + y * st->wdy) * 5.0f - st->drift * 4.0f));
+}
+
+/* an overwriting disc, one span per row */
+static void fill_disc(us_canvas *c, float x, float y, float r, float v, uint8_t mat)
+{
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	float rr = r * c->s, cx = x * c->s, cy = y * c->s;
+	if (!(rr > 0) || rr > 4096)
+		return;
+	int j0 = (int)floorf(cy - rr), j1 = (int)ceilf(cy + rr);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	for (int j = j0; j <= j1; j++) {
+		float dy = j + 0.5f - cy, q2 = rr * rr - dy * dy;
+		if (q2 <= 0)
+			continue;
+		float hw = sqrtf(q2);
+		int a = (int)ceilf(cx - hw - 0.5f), b = (int)floorf(cx + hw - 0.5f);
+		if (a < 0)
+			a = 0;
+		if (b > c->w - 1)
+			b = c->w - 1;
+		if (a > b)
+			continue;
+		memset(c->ink + (size_t)j * c->w + a, iv, (size_t)(b - a + 1));
+		memset(c->mat + (size_t)j * c->w + a, mat, (size_t)(b - a + 1));
+	}
+}
+
+/* solid polygon (scanline, even-odd) that overwrites what is under it */
+static void fill_poly(us_canvas *c, const float *xy, int n, float v, uint8_t mat)
+{
+	if (n < 3 || n > 48)
+		return;
+	float y0 = 1e9f, y1 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		y0 = fminf(y0, xy[2 * i + 1]);
+		y1 = fmaxf(y1, xy[2 * i + 1]);
+	}
+	int j0 = (int)floorf(y0 * c->s), j1 = (int)ceilf(y1 * c->s);
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > c->h - 1)
+		j1 = c->h - 1;
+	int iv = (int)(us_sat(v) * 255.0f + 0.5f);
+	for (int j = j0; j <= j1; j++) {
+		float yc = (j + 0.5f) / c->s, xs[48];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			int i2 = i + 1 == n ? 0 : i + 1;
+			float ay = xy[2 * i + 1], by = xy[2 * i2 + 1];
+			if ((ay <= yc) != (by <= yc))
+				xs[k++] = (xy[2 * i] + (yc - ay) * (xy[2 * i2] - xy[2 * i]) / (by - ay)) * c->s;
+		}
+		for (int a = 1; a < k; a++)
+			for (int b = a; b > 0 && xs[b - 1] > xs[b]; b--) {
+				float tq = xs[b];
+				xs[b] = xs[b - 1];
+				xs[b - 1] = tq;
+			}
+		for (int q = 0; q + 1 < k; q += 2) {
+			int i0 = (int)ceilf(xs[q] - 0.5f), i1 = (int)floorf(xs[q + 1] - 0.5f);
+			if (i0 < 0)
+				i0 = 0;
+			if (i1 > c->w - 1)
+				i1 = c->w - 1;
+			if (i1 >= i0) {
+				memset(c->ink + (size_t)j * c->w + i0, iv, (size_t)(i1 - i0 + 1));
+				memset(c->mat + (size_t)j * c->w + i0, mat, (size_t)(i1 - i0 + 1));
+			}
+		}
+	}
+}
+
+/* a cushion of moss: dark dome, lit on its upper left (a solid lump a step above the bank when crisp) */
+static void moss_cushion(us_canvas *c, float x, float y, float r, float lv, float h, uint8_t m)
+{
+	if (c->crisp) {
+		us_disc(c, x, y, r, lv * 0.62f, m);
+		us_put(c, (int)((x - r * 0.4f) * c->s), (int)((y - r * 0.4f) * c->s), lv, m);
+		return;
+	}
+	fill_disc(c, x, y, r, 0.03f, m);
+	enum { NA = 7 };
+	float pp[2 * NA];
+	for (int k = 0; k < NA; k++) {
+		float an = US_PI * (0.9f + 0.7f * k / (NA - 1) + 0.15f * h);
+		pp[2 * k] = x + cosf(an) * r;
+		pp[2 * k + 1] = y + sinf(an) * r;
+	}
+	hpoly(c, pp, NA, lv, m);
+	if (r * c->s > 4.0f) /* the cushion's grain: a couple of small tufts on its crown */
+		for (int k = 0; k < 2; k++) {
+			float qx = x + r * (k ? 0.25f : -0.2f) * (0.5f + h), qy = y + r * (k ? 0.1f : 0.3f) - r * 0.2f, qr = r * 0.32f;
+			for (int j = 0; j < 4; j++) {
+				float an = US_PI * (1.0f + 0.5f * j / 3.0f);
+				pp[2 * j] = qx + cosf(an) * qr;
+				pp[2 * j + 1] = qy + sinf(an) * qr;
+			}
+			hpoly(c, pp, 4, lv * 0.55f, m);
+		}
+}
+
+/* a leafy shrub from above (bramble, guelder rose, sallow): a dark mass of clumps, each clump's lit side a
+ * scalloped crescent, leaning with the gust */
+static void shrub(us_canvas *c, const st_t *st, float x, float y, float R, float hj, float lv, uint8_t m)
+{
+	int nb = 4 + (int)(4.0f * hj);
+	float cx[8], cy[8], cr[8];
+	float g = gust_at(st, x, y) * 0.6f;
+	for (int b = 0; b < nb; b++) {
+		float hb = sinf(b * 12.9898f + hj * 78.233f) * 43758.5f;
+		hb -= floorf(hb);
+		float th = hj * 40.0f + b * 2.4f;
+		float dd = b == 0 ? 0.0f : R * (0.4f + 0.4f * hb);
+		cr[b] = R * (b == 0 ? 0.62f : 0.32f + 0.22f * hb);
+		float lean = g * R * (b == 0 ? 0.5f : 1.0f) + 2.0f * st->rat * R * sinf(b * 2.0f + hj * 9.0f);
+		cx[b] = x + cosf(th) * dd + st->wdx * lean;
+		cy[b] = y + sinf(th) * dd + st->wdy * lean;
+	}
+	if (c->crisp) {
+		for (int b = 0; b < nb; b++)
+			us_disc(c, cx[b], cy[b], cr[b], lv * 0.62f, m);
+		for (int b = 0; b < nb; b++)
+			us_disc(c, cx[b] - cr[b] * 0.3f, cy[b] - cr[b] * 0.3f, cr[b] * 0.42f, lv, m);
+		return;
+	}
+	for (int b = 0; b < nb; b++)
+		fill_disc(c, cx[b], cy[b], cr[b], 0.03f, m);
+	float flick = 0.12f * st->shm;
+	for (int b = 0; b < nb; b++) {
+		enum { NSC = 11 };
+		float pl[2 * NSC];
+		for (int k = 0; k < NSC; k++) {
+			float an = US_PI * (0.8f + 0.95f * k / (NSC - 1));
+			float rk = cr[b] * (1.0f + ((k & 1) ? 0.09f + flick * sinf(st->drift * 6.0f + k + b * 2.0f) : -0.03f));
+			pl[2 * k] = cx[b] + cosf(an) * rk;
+			pl[2 * k + 1] = cy[b] + sinf(an) * rk;
+		}
+		hpoly(c, pl, NSC, lv, m);
+		/* a few leaf crescents over the clump's top */
+		float pp[2 * 5], qr = cr[b] * 0.45f, qx = cx[b] + cr[b] * 0.15f, qy = cy[b] + cr[b] * 0.1f;
+		for (int k = 0; k < 5; k++) {
+			float aa = US_PI * 0.9f + 1.4f * k / 4.0f;
+			pp[2 * k] = qx + cosf(aa) * qr;
+			pp[2 * k + 1] = qy + sinf(aa) * qr;
+		}
+		hpoly(c, pp, 5, lv * 0.6f, m);
+	}
+}
+
+/* a fallen log reaching from the bank into the water: dark, with lit edges, bark lines and moss on its
+ * back; the water laps at it */
+static void draw_log(us_canvas *c, st_t *st, const us_ctx *ctx)
+{
+	int crisp = c->crisp;
+	float winter = us_world_winter(ctx->w);
+	float x0, y0, x1, y1;
+	/* it fell slantwise: the root end up on the bank, the crown end out in the shallows further along */
+	pond_pt(st, st->jth - 0.1f, 1.3f, &x0, &y0);
+	pond_pt(st, st->jth + 0.16f, 0.86f, &x1, &y1);
+	float dx = x1 - x0, dy = y1 - y0, L = sqrtf(dx * dx + dy * dy) + 1e-6f;
+	float ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+	enum { NL = 10 };
+	float px[NL], py[NL], hw[NL];
+	for (int i = 0; i < NL; i++) {
+		float f = (float)i / (NL - 1);
+		float bend = 0.022f * sinf(US_PI * f) + 0.006f * sinf(f * 9.0f + st->so);
+		px[i] = x0 + ux * L * f + nx * bend;
+		py[i] = y0 + uy * L * f + ny * bend;
+		hw[i] = (0.021f - 0.008f * f) * (1.0f + 0.14f * sinf(f * 13.0f + st->so) + 0.08f * sinf(f * 31.0f));
+	}
+	/* its shadow on the water, down and to the right */
+	if (!crisp)
+		for (int i = NL / 2; i < NL; i++)
+			carve_disc(c, px[i] + 0.008f, py[i] + 0.01f, hw[i] * 1.1f, 0.45f, NULL);
+	float poly[2 * 2 * NL];
+	for (int i = 0; i < NL; i++) {
+		poly[2 * i] = px[i] + nx * hw[i];
+		poly[2 * i + 1] = py[i] + ny * hw[i];
+		poly[2 * (2 * NL - 1 - i)] = px[i] - nx * hw[i];
+		poly[2 * (2 * NL - 1 - i) + 1] = py[i] - ny * hw[i];
+	}
+	uint8_t bm = winter > 0.6f ? US_MAT_ACCENT : US_MAT_EARTH;
+	/* the root plate torn up at the bank end: a dark mat of earth with roots splaying out of it */
+	{
+		float rr = hw[0] * 1.9f;
+		fill_disc(c, x0 - ux * rr * 0.4f, y0 - uy * rr * 0.4f, rr, crisp ? 0.3f : 0.025f, bm);
+		for (int k = 0; k < 13; k++) {
+			float hk = sinf(k * 9.1f + st->so) * 43758.5f;
+			hk -= floorf(hk);
+			float an = atan2f(-uy, -ux) + (k / 12.0f - 0.5f) * 3.6f + 0.2f * (hk - 0.5f);
+			float L1 = rr * (1.0f + 0.9f * hk), bx = x0 - ux * rr * 0.4f + cosf(an) * rr * 0.5f, by = y0 - uy * rr * 0.4f + sinf(an) * rr * 0.5f;
+			float ex = bx + cosf(an) * L1, ey = by + sinf(an) * L1;
+			hl(c, bx, by, ex, ey, crisp ? 0.5f : 0.34f, bm);
+			if (k & 1) /* a fork */
+				hl(c, us_lerp(bx, ex, 0.6f), us_lerp(by, ey, 0.6f), ex + cosf(an + 0.7f) * L1 * 0.4f, ey + sinf(an + 0.7f) * L1 * 0.4f,
+				   crisp ? 0.45f : 0.24f, bm);
+		}
+	}
+	fill_poly(c, poly, 2 * NL, crisp ? 0.34f : 0.03f, bm);
+	/* the edges: the side facing the sun (upper left) lit, the other in shade; the broken end */
+	float lit = (nx * -0.5f + ny * -0.62f) > 0 ? 1.0f : -1.0f;
+	float ea[2 * NL], eb[2 * NL];
+	for (int i = 0; i < NL; i++) {
+		ea[2 * i] = px[i] + nx * hw[i] * lit;
+		ea[2 * i + 1] = py[i] + ny * hw[i] * lit;
+		eb[2 * i] = px[i] - nx * hw[i] * lit;
+		eb[2 * i + 1] = py[i] - ny * hw[i] * lit;
+	}
+	hpoly(c, ea, NL, crisp ? 0.62f : 0.5f, bm);
+	hpoly(c, eb, NL, crisp ? 0.45f : 0.24f, bm);
+	{ /* the crown end snapped off: a jagged, splintered break */
+		float jx = px[NL - 1] + ux * hw[NL - 1] * 0.9f, jy = py[NL - 1] + uy * hw[NL - 1] * 0.9f;
+		float ax = ea[2 * NL - 2], ay = ea[2 * NL - 1], bx = eb[2 * NL - 2], by = eb[2 * NL - 1];
+		float mx = us_lerp(ax, bx, 0.35f) + ux * hw[NL - 1] * 0.4f, my = us_lerp(ay, by, 0.35f) + uy * hw[NL - 1] * 0.4f;
+		float jag[] = {ax, ay, mx, my, us_lerp(ax, bx, 0.55f), us_lerp(ay, by, 0.55f), jx, jy, bx, by};
+		hpoly(c, jag, 5, 0.42f, bm);
+	}
+	/* side branches, broken short: one reaching up off the trunk, one lying out across the water */
+	for (int q = 0; q < 2; q++) {
+		int i = q ? 6 : 4;
+		float sd = q ? -1.0f : 1.0f;
+		float bx = px[i] + nx * hw[i] * sd, by = py[i] + ny * hw[i] * sd;
+		float L2 = q ? 0.05f : 0.032f;
+		float ex = bx + (nx * sd * 0.8f + ux * 0.6f) * L2, ey = by + (ny * sd * 0.8f + uy * 0.6f) * L2;
+		hl(c, bx, by, ex, ey, crisp ? 0.5f : 0.42f, bm);
+		hl(c, bx + ux * 0.004f, by + uy * 0.004f, ex + ux * 0.002f, ey + uy * 0.002f, crisp ? 0.4f : 0.22f, bm);
+		hl(c, us_lerp(bx, ex, 0.6f), us_lerp(by, ey, 0.6f), us_lerp(bx, ex, 0.6f) + ux * L2 * 0.35f, us_lerp(by, ey, 0.6f) + uy * L2 * 0.35f,
+		   crisp ? 0.4f : 0.3f, bm);
+	}
+	if (!crisp) /* bark: long fissures along the trunk */
+		for (int q = -1; q <= 1; q++) {
+			float pl[2 * NL];
+			for (int i = 0; i < NL; i++) {
+				float o = q * 0.45f + 0.08f * sinf(i * 1.7f + q * 2.0f);
+				pl[2 * i] = px[i] + nx * hw[i] * o;
+				pl[2 * i + 1] = py[i] + ny * hw[i] * o;
+			}
+			hpoly(c, pl, NL - 1, 0.16f, bm);
+		}
+	/* a snapped branch stub, and moss along its back */
+	{
+		float sx = px[3] + nx * hw[3] * 0.8f, sy = py[3] + ny * hw[3] * 0.8f;
+		hl(c, sx, sy, sx + (nx * 0.8f + ux * 0.5f) * 0.02f, sy + (ny * 0.8f + uy * 0.5f) * 0.02f, 0.45f, bm);
+	}
+	float mv = (crisp ? 0.62f : 0.42f) * (1.0f - 0.5f * winter);
+	for (int k = 0; k < 9; k++) {
+		float f = 0.06f + 0.55f * k / 8.0f;
+		int i = (int)(f * (NL - 1));
+		float hk = sinf(k * 4.7f + st->so) * 43758.5f;
+		hk -= floorf(hk);
+		float o = (hk - 0.5f) * 0.9f;
+		moss_cushion(c, px[i] + nx * hw[i] * o + ux * 0.006f * hk, py[i] + ny * hw[i] * o + uy * 0.006f * hk, hw[i] * (0.35f + 0.3f * hk), mv, hk,
+			     winter > 0.6f ? US_MAT_STEM : US_MAT_LEAF);
+	}
+	/* the water lapping along its sides where it lies in the shallows: little crests that breathe with the gust */
+	if (st->ice < 0.5f && !crisp) {
+		float t = (float)ctx->t;
+		for (int i = NL / 2; i < NL; i++)
+			for (int sd = -1; sd <= 1; sd += 2) {
+				float o = hw[i] * (1.5f + 0.25f * sinf(t * 1.3f + i)) + 0.004f * st->gu;
+				float qx = px[i] + nx * o * sd, qy = py[i] + ny * o * sd;
+				hl(c, qx - ux * 0.006f, qy - uy * 0.006f, qx + ux * 0.006f, qy + uy * 0.006f, 0.22f * (1.0f - st->ice), US_MAT_WATER);
+			}
+	}
+}
+
+/* a weeping willow from above: a lobed crown hiding what is under it, leaf clumps as crescents on their shaded
+ * side, and a curtain of hanging strands spilling out all round it; the gust front sweeps the curtain downwind
+ * as it passes and the ripple sets the strands trembling (and shakes drops onto the water) */
+static void willow_curtain(us_canvas *c, st_t *st, const us_ctx *ctx, float cx, float cy, float R, int ns, float seed, float crown,
+			   uint8_t lm, float bare)
+{
+	int crisp = c->crisp;
+	float dt = ctx->dt;
+	for (int i = 0; i < ns; i++) {
+		float h1 = sinf(i * 12.9898f + seed) * 43758.5f, h2 = sinf(i * 78.233f + seed * 1.7f) * 24634.6f;
+		h1 -= floorf(h1);
+		h2 -= floorf(h2);
+		float a0 = US_TAU * (i + 0.6f * h1) / ns;
+		float r0 = R * (0.55f + 0.4f * h2), L = R * (0.25f + 0.35f * h1) * (0.5f + 0.5f * crown);
+		float px = cx + cosf(a0) * r0, py = cy + sinf(a0) * r0;
+		const int NS = crisp ? 3 : 5;
+		for (int s = 1; s <= NS; s++) {
+			float f = (float)s / NS;
+			float g = gust_at(st, px, py) * f * 0.12f;
+			float sw = (0.05f * sinf(st->drift * 1.4f + a0 * 3.0f + h1 * 7.0f) + 1.4f * st->rat * sinf(i * 2.1f + f * 3.0f)) * f;
+			float qx = px + cosf(a0 + sw) * L / NS + st->wdx * g * L * 4.0f, qy = py + sinf(a0 + sw) * L / NS + st->wdy * g * L * 4.0f;
+			float v = (0.44f - 0.18f * f) * (0.85f + 0.3f * st->lvl_env);
+			if (crisp)
+				us_line(c, px, py, qx, qy, 0.001f, v + 0.1f, bare > 0.5f ? US_MAT_STEM : lm);
+			else {
+				hl(c, px, py, qx, qy, v * 0.75f, bare > 0.5f ? US_MAT_STEM : lm);
+				if (bare < 0.9f && (s & 1))
+					us_point(c, qx, qy, 0.0012f, v * crown, lm);
+			}
+			px = qx;
+			py = qy;
+		}
+		/* a strand tip over the water drips as the ripple shakes it */
+		if (pond_q(st, px, py) < 0.95f && st->ice < 0.5f && us_rand(&st->lr) < dt * (0.03f + 1.2f * st->ri * st->ri))
+			add_ring(st, px, py, 0.45f, 0.03f, 0.9f, 1);
+	}
+}
+
+static void willow2(us_canvas *c, st_t *st, const us_ctx *ctx, float wind)
+{
+	if (st->w2R <= 0)
+		return;
+	float winter = us_world_winter(ctx->w), autumn = us_world_season_w(ctx->w, 2);
+	float bare = us_smooth(0.5f, 0.9f, winter), crown = 1.0f - bare;
+	uint8_t lm = us_smooth(0.4f, 0.85f, autumn) > 0.5f ? US_MAT_LIGHT : US_MAT_LEAF;
+	float R = st->w2R * (0.8f + 0.2f * crown);
+	float g = gust_at(st, st->w2x, st->w2y);
+	float cx = st->w2x + st->wdx * g * R * 0.15f + 0.003f * wind * us_noise2(st->wind_t * 0.5f, 7.7f), cy = st->w2y + st->wdy * g * R * 0.15f;
+	if (crown > 0.05f) {
+		carve_disc(c, st->w2x + R * 0.3f, st->w2y + R * 0.28f, R * 0.98f, us_lerp(1.0f, 0.45f, crown), st->lob);
+		if (!c->crisp)
+			carve_disc(c, cx, cy, R * 0.92f, us_lerp(1.0f, 0.0f, crown), st->lob);
+	}
+	willow_curtain(c, st, ctx, cx, cy, R, (int)(46 * (0.6f + 0.4f * ctx->p->density)), 31.0f + st->so, crown, lm, bare);
+	if (crown <= 0.05f)
+		return;
+	if (c->crisp) {
+		for (int q = 0; q < 8; q++) {
+			float h1 = 0.5f + 0.5f * sinf(q * 3.1f + st->so), h2 = 0.5f + 0.5f * sinf(q * 5.7f + 1.0f);
+			float rr = R * 0.6f * sqrtf(h1), th = US_TAU * h2;
+			us_disc(c, cx + cosf(th) * rr - R * 0.08f, cy + sinf(th) * rr - R * 0.08f, R * 0.24f, (0.4f + 0.18f * (q & 1)) * crown, lm);
+		}
+		return;
+	}
+	float pts[2 * (TREE_V + 1)];
+	for (int v = 0; v <= TREE_V; v++) {
+		int k = (v * 7) % TREE_V; /* a different lobing from the old willow's */
+		float th = US_TAU * v / TREE_V;
+		pts[2 * v] = cx + cosf(th) * R * 0.92f * st->lob[k];
+		pts[2 * v + 1] = cy + sinf(th) * R * 0.92f * st->lob[k];
+	}
+	hpoly(c, pts, TREE_V + 1, 0.45f * crown, lm);
+	for (int q = 0; q < 30; q++) {
+		float h1 = sinf(q * 12.9898f + st->so * 5.3f) * 43758.5453f;
+		h1 -= floorf(h1);
+		float h2 = h1 * 9.17f - floorf(h1 * 9.17f);
+		float rr = R * 0.8f * sqrtf(h1), th = US_TAU * h2;
+		float qx = cx + cosf(th) * rr, qy = cy + sinf(th) * rr;
+		float qr = R * (0.12f + 0.07f * h2) * (1.0f - 0.35f * rr / R);
+		float jit = 0.25f * wind * us_noise2(st->wind_t * 1.3f, q + st->so) + 2.0f * st->rat;
+		float pp[2 * 7];
+		for (int k = 0; k <= 6; k++) {
+			float aa = -0.2f + jit + 2.2f * k / 6.0f;
+			pp[2 * k] = qx + cosf(aa) * qr;
+			pp[2 * k + 1] = qy + sinf(aa) * qr;
+		}
+		hpoly(c, pp, 7, (0.46f - 0.2f * rr / R) * crown, lm);
+	}
+}
+
+/* the lush margin: moss along the lip, shrubs and scrub back on the banks */
+static void lush_banks(us_canvas *c, st_t *st, const us_ctx *ctx, int fw)
+{
+	float winter = us_world_winter(ctx->w), autumn = us_world_season_w(ctx->w, 2);
+	float dens = ctx->p->density, A = st->A;
+	int crisp = c->crisp;
+	float green = 1.0f - 0.6f * winter;
+	uint8_t gm = winter > 0.6f ? US_MAT_STEM : (autumn > 0.65f ? US_MAT_ACCENT : US_MAT_LEAF);
+	/* shrubs: in the corners and wherever the bank is deep */
+	{
+		int n = (int)(12 + 22 * dens), placed = 0;
+		float lv = (crisp ? 0.55f : 0.46f) * green * (0.85f + 0.3f * st->lvl_env);
+		for (int i = 0; i < 400; i++) { /* candidates scattered over the frame; only those on the bank grow */
+			float h1 = sinf(i * 12.9898f + st->so) * 43758.5f, h2 = sinf(i * 39.346f + st->so * 2.0f) * 24634.6f;
+			h1 -= floorf(h1);
+			h2 -= floorf(h2);
+			float x = A * (0.02f + 0.96f * h1), y = 0.02f + 0.96f * h2;
+			float q = qgrid(st, fw, x, y);
+			if (q < 1.17f)
+				continue;
+			float R = (0.024f + 0.022f * (h1 * 7.0f - floorf(h1 * 7.0f))) * (0.7f + 0.3f * green) * fminf(1.0f, (q - 1.08f) * 3.0f);
+			shrub(c, st, x, y, R, h2, lv, gm);
+			if (++placed >= n)
+				break;
+		}
+	}
+	/* moss cushions along the lip of the water, crowding in the shallows */
+	{
+		int n = (int)((130 + 150 * dens) * (crisp ? 0.5f : 1.0f));
+		float lv = (crisp ? 0.5f : 0.5f) * (0.6f + 0.4f * green);
+		uint8_t mm = winter > 0.6f ? US_MAT_STEM : US_MAT_LEAF;
+		for (int i = 0; i < n; i++) {
+			float h1 = sinf(i * 7.233f + st->so * 0.7f) * 43758.5f, h2 = sinf(i * 3.71f + 9.1f) * 24634.6f;
+			h1 -= floorf(h1);
+			h2 -= floorf(h2);
+			float x, y;
+			pond_pt(st, US_TAU * (i + h1) / n, 1.01f + 0.09f * h2 * h2, &x, &y);
+			if (x < -0.02f || x > A + 0.02f || y < -0.02f || y > 1.02f)
+				continue;
+			moss_cushion(c, x, y, 0.004f + 0.009f * h1 * (0.4f + 0.6f * h2), lv * (0.7f + 0.3f * h2), h1, mm);
+		}
+	}
+}
+
+/* a fallen log out into the water, and a tree leaning over the pond from the bank: its shade dims the
  * caustics, its crown hides them, a fringe of weeping twigs trails from its rim and dimples the surface */
 static void draw_overhang(us_canvas *c, st_t *st, const us_ctx *ctx, float wind)
 {
 	const us_world *w = ctx->w;
-	float dt = ctx->dt;
 	float winter = us_world_winter(w), autumn = us_world_season_w(w, 2);
 	int crisp = ctx->crisp;
-	/* ---- jetty ---- */
-	{
-		float x0, y0, x1, y1;
-		pond_pt(st, st->jth, 1.14f, &x0, &y0);
-		pond_pt(st, st->jth, 0.8f, &x1, &y1);
-		float dx = x1 - x0, dy = y1 - y0, L = sqrtf(dx * dx + dy * dy) + 1e-6f;
-		float ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-		float hw = 0.024f;
-		/* the boards hide the water beneath */
-		for (float f = 0; f <= L; f += hw * 0.8f)
-			carve_disc(c, x0 + ux * f, y0 + uy * f, hw * 1.05f, 0.12f, NULL);
-		float snow = us_smooth(0.6f, 0.9f, winter);
-		uint8_t bm = snow > 0.5f ? US_MAT_ACCENT : US_MAT_EARTH;
-		int np = (int)(L / 0.0085f);
-		for (int k = 0; k <= np; k++) {
-			float f = (k + 0.5f) / (np + 1) * L;
-			float j = 0.0015f * sinf(k * 12.9898f);
-			float ax = x0 + ux * f + nx * hw, ay = y0 + uy * f + ny * hw;
-			float bx = x0 + ux * f - nx * hw, by = y0 + uy * f - ny * hw;
-			float v = 0.55f + 0.1f * sinf(k * 7.1f) + 0.2f * snow;
-			if (crisp)
-				us_line(c, ax + ux * j, ay + uy * j, bx + ux * j, by + uy * j, 0.001f, v, bm);
-			else {
-				hl(c, ax + ux * j, ay + uy * j, bx + ux * j, by + uy * j, v, bm);
-				hl(c, ax + ux * (j + 0.0055f), ay + uy * (j + 0.0055f), bx + ux * (j + 0.0055f), by + uy * (j + 0.0055f), v * 0.45f, bm);
-			}
-		}
-		/* posts at the end, ringed by the water lapping them */
-		for (int s = -1; s <= 1; s += 2) {
-			float px = x1 + nx * hw * s * 1.1f, py = y1 + ny * hw * s * 1.1f;
-			us_disc(c, px, py, 0.004f, 0.5f, US_MAT_EARTH);
-			if (!crisp)
-				us_ring(c, px, py, 0.0075f + 0.0015f * sinf(ctx->t * 1.3f + s), 0.0009f, 0.3f * (1.0f - st->ice), US_MAT_WATER);
-		}
-	}
+	draw_log(c, st, ctx);
 	/* ---- the tree ---- */
 	float bare = us_smooth(0.5f, 0.9f, winter);
 	float gold = us_smooth(0.4f, 0.85f, autumn);
@@ -1384,39 +1803,15 @@ static void draw_overhang(us_canvas *c, st_t *st, const us_ctx *ctx, float wind)
 	float crown = 1.0f - bare;
 	float R = st->wR * (0.8f + 0.2f * crown);
 	float sw = 0.004f * (0.3f + wind);
-	float ox = sw * us_noise2(st->wind_t * 0.5f, 1.7f), oy = sw * 0.6f * us_noise2(4.2f, st->wind_t * 0.5f);
+	float g = gust_at(st, st->wx, st->wy);
+	float ox = sw * us_noise2(st->wind_t * 0.5f, 1.7f) + st->wdx * g * R * 0.12f, oy = sw * 0.6f * us_noise2(4.2f, st->wind_t * 0.5f) + st->wdy * g * R * 0.12f;
 	float cx = st->wx + ox, cy = st->wy + oy;
 	if (crown > 0.05f) {
 		carve_disc(c, st->wx + R * 0.3f, st->wy + R * 0.28f, R * 0.98f, us_lerp(1.0f, 0.4f, crown), st->lob);
 		carve_disc(c, cx, cy, R, us_lerp(1.0f, 0.0f, crown), st->lob);
 	}
-	/* the weeping fringe */
-	{
-		int ns = (int)(MAX_STRANDS * (0.6f + 0.4f * ctx->p->density));
-		for (int i = 0; i < ns; i++) {
-			float a0 = st->sa[i], L = st->sl[i];
-			float swy = (0.08f + 0.35f * wind) * us_noise2(st->wind_t * 0.4f + st->sph[i], i * 0.37f);
-			float px = cx + cosf(a0) * st->sr0[i] * R / st->wR, py = cy + sinf(a0) * st->sr0[i] * R / st->wR;
-			const int NS = 5;
-			for (int s = 1; s <= NS; s++) {
-				float f = (float)s / NS;
-				float a = a0 + swy * f;
-				float qx = px + cosf(a) * L / NS, qy = py + sinf(a) * L / NS;
-				float v = (0.42f - 0.2f * f);
-				if (crisp)
-					us_line(c, px, py, qx, qy, 0.001f, v, bare > 0.5f ? US_MAT_STEM : lm);
-				else {
-					hl(c, px, py, qx, qy, v * 0.7f, bare > 0.5f ? US_MAT_STEM : lm);
-					if (bare < 0.9f && (s & 1))
-						us_point(c, qx, qy, 0.0012f, v * crown, lm);
-				}
-				px = qx;
-				py = qy;
-			}
-			if (pond_q(st, px, py) < 0.95f && st->ice < 0.5f && us_rand(&st->rng) < dt * (0.04f + 0.4f * wind))
-				add_ring(st, px, py, 0.45f, 0.03f, 0.9f, 1);
-		}
-	}
+	/* the weeping curtain */
+	willow_curtain(c, st, ctx, cx, cy, R, (int)(96 * (0.6f + 0.4f * ctx->p->density)), st->so, crown, lm, bare);
 	if (crown > 0.05f) {
 		float pts[2 * (TREE_V + 1)];
 		for (int v = 0; v <= TREE_V; v++) {
@@ -1444,7 +1839,7 @@ static void draw_overhang(us_canvas *c, st_t *st, const us_ctx *ctx, float wind)
 				float rr = R * 0.84f * sqrtf(h1), th = US_TAU * h2;
 				float qx = cx + cosf(th) * rr, qy = cy + sinf(th) * rr;
 				float qr = R * (0.11f + 0.07f * h2) * (1.0f - 0.35f * rr / R);
-				float jit = (0.25f * wind + 0.4f * st->lowmid_env) * us_noise2(st->wind_t * 1.3f + 2.0f * st->lowmid_env, q + st->so);
+				float jit = (0.25f * wind + 0.4f * st->lowmid_env) * us_noise2(st->wind_t * 1.3f + 2.0f * st->lowmid_env, q + st->so) + 2.0f * st->rat;
 				float pp[2 * 7];
 				for (int k = 0; k <= 6; k++) {
 					float aa = -0.2f + jit + 2.2f * k / 6.0f;
@@ -1800,8 +2195,8 @@ static void add_splash(st_t *st, float x, float y, float amp)
 		pad_t *q = &st->pad[k];
 		float dx = q->u * st->A - x, dy = q->y - y;
 		float prox = us_sat(1.25f - sqrtf(dx * dx + dy * dy) / 0.4f);
-		if (prox * amp > q->jolt) {
-			q->jolt = prox * amp;
+		if (prox * amp > q->jt) {
+			q->jt = prox * amp;
 			q->jdir = (k & 1) ? 1.0f : -1.0f;
 		}
 	}
@@ -1845,7 +2240,7 @@ static void draw_splashes(us_canvas *c, st_t *st, const us_ctx *ctx, int fw, int
 			float x = p->x + ca * rr, y = p->y + sa * rr;
 			if (t < fl) {
 				float hgt = sinf(US_PI * t / fl); /* up toward the eye and back */
-				float v = p->amp * (1.0f - 0.5f * t / fl);
+				float v = p->amp * (1.0f - 0.5f * t / fl) * us_sat(t / 0.05f);
 				float L = 0.006f + 0.018f * hgt * (0.5f + h2);
 				if (crisp)
 					us_line(c, x - ca * L, y - sa * L, x, y, 0.001f, v, US_MAT_WATER);
@@ -1861,7 +2256,7 @@ static void draw_splashes(us_canvas *c, st_t *st, const us_ctx *ctx, int fw, int
 			}
 		}
 		/* the shiver: spray pattering down over a wider patch, dashes curving round the spot */
-		float f2 = us_sat(t / 0.2f), sv = p->amp * (1.0f - f2) * (1.0f - f2);
+		float f2 = us_sat(t / 0.3f), sv = p->amp * (1.0f - f2) * (1.0f - f2) * us_sat(t / 0.06f);
 		if (sv > 0.03f) {
 			int nsh = (int)((crisp ? 50.0f : 130.0f) * (0.6f + 0.8f * dens));
 			float R = 0.09f + 0.22f * sqrtf(f2);
@@ -1881,8 +2276,10 @@ static void draw_splashes(us_canvas *c, st_t *st, const us_ctx *ctx, int fw, int
 			}
 		}
 		/* white water at the heart for the first instant */
-		if (t < 0.12f)
-			us_disc(c, p->x, p->y, 0.006f + 0.012f * p->amp * (1.0f - t / 0.12f), p->amp * (1.0f - t / 0.12f), US_MAT_WATER);
+		if (t < 0.2f) {
+			float e = sinf(US_PI * t / 0.2f);
+			us_disc(c, p->x, p->y, 0.006f + 0.012f * p->amp * e, 0.8f * p->amp * e, US_MAT_WATER);
+		}
 	}
 }
 
@@ -1905,7 +2302,8 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	st->scale = us_approach(st->scale, 0.8f + 0.2f * w->water_level, 20.0f, dt);
 	/* the bass swells the light slowly (the kick has its own, sharper answer below) */
 	st->bass_env = us_approach(st->bass_env, us_sat(0.8f * a->bass + 0.3f * a->sub), 0.9f, ctx->real_dt);
-	st->lvl_env = us_approach(st->lvl_env, a->level, 0.25f, ctx->real_dt);
+	st->lvl_env = us_approach(st->lvl_env, a->level, 0.3f, ctx->real_dt);
+	st->cen_env = us_approach(st->cen_env, a->centroid, 0.35f, ctx->real_dt); /* the timbre, eased: no flicker on a bright note */
 	{
 		float sa = US_TAU * w->day_phase + st->so;
 		st->sun_x = A * 0.5f + cosf(sa) * A * 0.17f;
@@ -1914,7 +2312,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		st->sun_k = 0.18f + 0.4f * st->lvl_env;
 	}
 	/* the light drifts a little faster as the phrase swells; slow enough that the water reads as calm */
-	st->light_t += dt * (0.03f + 0.07f * st->lvl_env + 0.04f * a->swell) * (ctx->crisp ? 2.5f : 1.0f); /* whole pixels need a little more drift to read as moving */
+	st->light_t += dt * (0.025f + 0.12f * st->lvl_env + 0.03f * a->swell) * (ctx->crisp ? 2.5f : 1.0f); /* whole pixels need a little more drift to read as moving */
 	st->wave_t += dt;
 	float rdt = ctx->real_dt;
 	st->width_env = us_approach(st->width_env, a->width, 1.2f, rdt);
@@ -1928,8 +2326,23 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 		mid_hit = 1;
 		st->mid_cool = 0.3f;
 	}
-	/* the breeze: stereo width opens the air (riffles, grass, fronds), a little sizzle on top */
-	float wind = us_sat(0.3f * w->wind + 0.65f * st->width_env + 0.12f * a->air);
+	/* the flow: gusts (kick + low end) lean the plants in a front that rolls across the pond; ripples (snare +
+	 * mids) flutter the leaves and shake drops onto the water; shimmer (hats + air) glints. All springs with
+	 * momentum (core flow signals) */
+	st->gu = us_sat((a->gust - 0.06f) * 1.06f);
+	st->ri = us_sat((a->ripple - 0.06f) * 1.06f);
+	st->shm = us_sat((a->shimmer - 0.06f) * 1.06f);
+	st->drift = (float)fmod(a->drift, 10000.0);
+	st->bow = 0.24f * st->gu * (0.75f + 0.25f * fabsf(a->gust_dir));
+	st->rat = 0.07f * st->ri * sinf(t * 7.0f) * (0.6f + 0.4f * sinf(t * 2.3f + 1.0f));
+	{
+		float th = st->so + 1.2f * a->gust_dir;
+		st->wdx = cosf(th);
+		st->wdy = sinf(th);
+	}
+	/* the breeze: stereo width opens the air (riffles, grass, fronds), the flow carries it */
+	st->wind_env = us_approach(st->wind_env, us_sat(0.3f * w->wind + 0.5f * st->width_env + 0.1f * a->air + 0.45f * (a->flow - 0.06f)), 0.4f, rdt);
+	float wind = st->wind_env;
 	float ice = st->ice, open = 1.0f - ice;
 	us_world_add(w, &w->moisture, 0.0005f * open, dt);
 
@@ -1941,11 +2354,12 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 
 	/* ---- kick: a lily pad dips, a ring spreads from under it and a front of focused light sweeps out
 	 *      across the bed from the same spot (the whole net brightens for a moment as the water heaves) ---- */
-	st->kf *= expf(-rdt / 0.08f);
+	/* the light in the net swells with the gust and ebbs with it */
+	st->kf = us_approach(st->kf, us_sat(1.1f * st->gu) * (1.0f - 0.5f * ice), 0.1f, rdt);
 	for (int i = 0; i < st->npl;) {
 		pulse_t *p = &st->pl[i];
-		p->r += dt * 2.4f;
-		p->e *= expf(-rdt / 0.085f);
+		p->r += dt * 1.6f;
+		p->e *= expf(-rdt / 0.4f);
 		if (p->e < 0.03f || p->r > 1.6f) {
 			*p = st->pl[--st->npl];
 			continue;
@@ -1954,13 +2368,11 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 	}
 	if (a->kick_hit) {
 		float ks = us_sat(0.55f + 0.5f * a->kick);
-		st->kf = fmaxf(st->kf, ks * (1.0f - 0.5f * ice));
 		float x, y;
-		if (npads > 0) {
+		if (npads > 0) { /* (the ring from under it lifts the pad as it passes) */
 			pad_t *p = &st->pad[us_rng_u32(r) % (unsigned)npads];
 			x = p->u * A;
 			y = p->y;
-			p->bob = us_sat(p->bob + 0.8f * ks);
 		} else
 			random_water_point(st, npads, &x, &y);
 		add_ring(st, x, y, (0.75f + 0.35f * ks) * (1.0f - 0.55f * ice), 0.16f + 0.05f * ks, 1.8f, 0);
@@ -1971,7 +2383,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 					o = k;
 			st->pl[o] = st->pl[--st->npl];
 		}
-		st->pl[st->npl++] = (pulse_t){x, y, 0.05f, ks * (1.0f - 0.6f * ice)};
+		st->pl[st->npl++] = (pulse_t){x, y, 0.02f, ks * 0.6f * (1.0f - 0.6f * ice)};
 	}
 	/* a tonal onset with no drum in it (a bell, a piano note): a single soft drop */
 	if (a->beat && !a->kick_hit && !a->snare_hit && !a->hat_hit && a->kick < 0.2f && a->snare < 0.2f &&
@@ -2020,7 +2432,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			ring_t *g = &st->rg[k];
 			if (g->small)
 				continue;
-			float env = g->amp * (1.0f - g->age / g->life);
+			float env = g->amp * (1.0f - g->age / g->life) * us_sat(g->age / 0.25f); /* the swell builds as it spreads */
 			float band = 0.05f;
 			float r0 = g->r - band * 2.2f, r1 = g->r + band * 0.4f;
 			if (r0 < 0)
@@ -2070,7 +2482,7 @@ static void frame(void *sp, const us_ctx *ctx, us_canvas *c)
 			const float cs2 = 0.083f;
 			caustic_points(st, A, cs2, lt * 1.35f + 40.0f, 0x51ed270bu, &gw2, &gh2);
 			/* brighter timbre -> the finer net catches more light */
-			caustic_lines(st, c, gw2, gh2, cs2, lt, FW, FH, (0.06f + 1.35f * gain + kick_k) * (0.12f + 0.2f * a->centroid));
+			caustic_lines(st, c, gw2, gh2, cs2, lt, FW, FH, (0.06f + 1.35f * gain + kick_k) * (0.12f + 0.2f * st->cen_env));
 			goto caustics_done;
 		}
 		/* Pixel: one pass fills the pond bed and the land around it (nearest lookup in the mask grid), then
@@ -2134,17 +2546,18 @@ caustics_done:
 			}
 			/* a kick startles it: a flick of the tail and a darting turn that eases out */
 			if (a->kick_hit && us_rand(r) < 0.45f + 0.3f * a->kick) {
-				k->dart = us_sat(k->dart + 0.6f + 0.4f * a->kick);
+				k->dtgt = us_sat(0.6f + 0.4f * a->kick);
 				k->dturn = (us_rand(r) < 0.5f ? -1.0f : 1.0f) * us_randr(r, 2.0f, 3.6f);
 				if (q > 0.7f) {
 					float tc = atan2f(0.5f - y, A * 0.5f - x);
 					k->dturn = fabsf(k->dturn) * (remainderf(tc - k->hd, US_TAU) > 0 ? 1.0f : -1.0f);
 				}
 			}
-			k->dart = us_approach(k->dart, 0.0f, 0.4f, rdt);
+			k->dtgt = us_approach(k->dtgt, 0.0f, 0.4f, rdt);
+			k->dart = us_approach(k->dart, k->dtgt, 0.1f, rdt); /* the surge builds, then eases out */
 			k->hd += (k->turn + k->dturn * k->dart) * dt;
 			k->ph += dt * 22.0f * k->dart;
-			float spd = k->speed * (1.0f + 0.6f * st->bass_env + 2.4f * k->dart) * (1.0f - 0.6f * ice);
+			float spd = k->speed * (1.0f + 0.4f * st->bass_env + 1.2f * st->gu + 2.4f * k->dart) * (1.0f - 0.6f * ice);
 			x += cosf(k->hd) * spd * dt;
 			y += sinf(k->hd) * spd * dt;
 			k->u = x / A;
@@ -2185,9 +2598,8 @@ caustics_done:
 			st->tt_breath = us_randr(lr, 10.0f, 20.0f);
 			st->tt_turn = (us_rand(lr) < 0.5f ? -1.0f : 1.0f) * 2.5f;
 		}
-		if (a->kick_hit)
-			st->tt_stroke = us_sat(st->tt_stroke + 0.5f + 0.5f * a->kick);
-		st->tt_stroke = us_approach(st->tt_stroke, 0.0f, 0.35f, rdt);
+		/* it strokes with the gust, flippers sweeping wider as the low end pushes */
+		st->tt_stroke = us_approach(st->tt_stroke, us_sat(1.1f * st->gu), 0.2f, rdt);
 		st->tt_dart = us_approach(st->tt_dart, 0.0f, 0.6f, rdt);
 		if (st->tt_dart > 0.3f)
 			tgt = 1.0f;
@@ -2232,6 +2644,7 @@ caustics_done:
 				hpoly(c, pts, NB + 1, 0.3f / L, US_MAT_EARTH);
 		}
 		draw_banks(c, st, ctx, wind, FW, npads);
+		lush_banks(c, st, ctx, FW);
 		int ncl = (int)(MAX_CLUMPS * (0.35f + 0.65f * dens));
 		uint8_t rm = winter > 0.6f ? US_MAT_STEM : US_MAT_LEAF;
 		float green = 1.0f - 0.6f * winter;
@@ -2246,10 +2659,18 @@ caustics_done:
 			if (bi > US_NBANDS - 1)
 				bi = US_NBANDS - 1;
 			float be = a->bands[bi];
-			st->clump_env[i] = us_approach(st->clump_env[i], be, be > st->clump_env[i] ? 0.06f : 0.45f, rdt);
+			st->clump_env[i] = us_approach(st->clump_env[i], be, be > st->clump_env[i] ? 0.15f : 0.5f, rdt);
 			float ce = st->clump_env[i];
 			float sway = us_noise2(t * (0.2f + 0.5f * wind) + q->ph, i * 1.3f) * (0.1f + 0.4f * wind) + 0.22f * ce * sinf(q->ph * 3.0f);
-			int nb = 6 + (i % 5);
+			/* the gust front leans the bed downwind as it passes; the ripple flutters the blades */
+			float gl = gust_at(st, x, y) * 2.2f;
+			sway += gl * (st->wdy * cosf(inward) - st->wdx * sinf(inward)) + 3.0f * st->rat * sinf(q->ph);
+			int nb = 8 + (i % 6);
+			float bl[14][6], hull[2 * 17];
+			int nh = 0;
+			hull[2 * nh] = x - sinf(inward) * q->len * 0.12f;
+			hull[2 * nh + 1] = y + cosf(inward) * q->len * 0.12f;
+			nh++;
 			for (int b = 0; b < nb; b++) {
 				float hsh = sinf(i * 12.9898f + b * 78.233f) * 43758.5f;
 				hsh -= floorf(hsh);
@@ -2259,11 +2680,24 @@ caustics_done:
 				float bend = 0.3f * (spread > 0 ? 1.0f : -1.0f) * (0.3f + hsh) + sway * 0.5f;
 				float mx = x + cosf(a0) * Lb * 0.5f, my = y + sinf(a0) * Lb * 0.5f;
 				float tx = mx + cosf(a0 + bend) * Lb * 0.5f, ty = my + sinf(a0 + bend) * Lb * 0.5f;
-				float bp[6] = {x, y, mx, my, tx, ty};
-				hpoly(c, bp, 3, 0.4f + 0.15f * green + 0.1f * hsh, rm);
+				float *bp = bl[b];
+				bp[0] = x, bp[1] = y, bp[2] = mx, bp[3] = my, bp[4] = tx, bp[5] = ty;
+				hull[2 * nh] = us_lerp(mx, tx, 0.35f);
+				hull[2 * nh + 1] = us_lerp(my, ty, 0.35f);
+				nh++;
+			}
+			hull[2 * nh] = x + sinf(inward) * q->len * 0.12f;
+			hull[2 * nh + 1] = y - cosf(inward) * q->len * 0.12f;
+			nh++;
+			if (!ctx->crisp) /* the bed's dark mass, hiding the water's lines beneath it */
+				fill_poly(c, hull, nh, 0.03f, rm);
+			for (int b = 0; b < nb; b++) {
+				float hsh = sinf(i * 12.9898f + b * 78.233f) * 43758.5f;
+				hsh -= floorf(hsh);
+				hpoly(c, bl[b], 3, 0.4f + 0.15f * green + 0.1f * hsh, rm);
 				if (b == nb / 2 && (i % 2) == 0) {
-					float hx = x + cosf(a0) * Lb * 0.95f, hy = y + sinf(a0) * Lb * 0.95f;
-					us_line(c, x + cosf(a0) * Lb * 0.7f, y + sinf(a0) * Lb * 0.7f, hx, hy, 0.0036f, 0.55f + 0.4f * ce, US_MAT_STEM);
+					float ax = bl[b][2] - x, ay = bl[b][3] - y;
+					us_line(c, x + ax * 1.4f, y + ay * 1.4f, x + ax * 1.9f, y + ay * 1.9f, 0.0036f, 0.55f + 0.4f * ce, US_MAT_STEM);
 				}
 			}
 		}
@@ -2274,7 +2708,8 @@ caustics_done:
 		ring_t *g = &st->rg[k];
 		float f = g->age / g->life;
 		/* a ring lands bright and sharp, then settles quickly into a faint, lingering ripple */
-		float fade = powf(1.0f - f, 1.5f) * us_sat(g->age / 0.05f) * (0.16f + 0.84f * expf(-g->age / 0.12f));
+		float fi = us_sat(g->age / 0.2f);
+		float fade = powf(1.0f - f, 1.5f) * fi * fi * (0.25f + 0.75f * expf(-g->age / 0.4f));
 		int waves = g->small ? 1 : (g->amp > 0.6f ? 3 : 2);
 		for (int wv = 0; wv < waves; wv++) {
 			float rr = g->r - wv * 0.016f * (1.0f + 0.8f * f);
@@ -2424,17 +2859,14 @@ caustics_done:
 	 *      reflection (a broad patch that wanders with the time of day); the air keeps a few twinkling ---- */
 	{
 		float sun_x = st->sun_x, sun_y = st->sun_y;
-		float rate = (0.4f + 10.0f * st->high_env * st->high_env) * (1.0f - 0.7f * ice) * (0.6f + 0.6f * w->daylight);
-		float n_new = rate * dt;
-		int burst = 0;
-		if (hat_go) {
-			burst = (int)((16.0f + 26.0f * dens) * (0.7f + 0.5f * a->hat));
-			n_new += burst;
-		}
-		for (int guard = 0; n_new > 0 && st->ngl < MAX_GLINTS && guard < MAX_GLINTS; guard++) {
-			if (n_new < 1.0f && us_rand(r) > n_new)
-				break;
-			n_new -= 1.0f;
+		/* the shimmer (hats + air) thickens the glinting: each spark glints in and out */
+		float rate = (0.4f + 6.0f * st->high_env * st->high_env + 240.0f * st->shm * st->shm * (0.5f + 0.6f * dens)) *
+			     (1.0f - 0.7f * ice) * (0.6f + 0.6f * w->daylight);
+		st->glint_acc += rate * dt;
+		for (int guard = 0; st->glint_acc >= 1.0f && guard < MAX_GLINTS; guard++) {
+			st->glint_acc -= 1.0f;
+			if (st->ngl >= MAX_GLINTS)
+				continue;
 			float gx = 0, gy = 0;
 			int ok = 0;
 			for (int tries = 0; tries < 4 && !ok; tries++) {
@@ -2447,17 +2879,21 @@ caustics_done:
 			glint_t *g = &st->gl[st->ngl++];
 			g->x = gx;
 			g->y = gy;
-			g->e = burst ? us_randr(r, 0.75f, 1.0f) : us_randr(r, 0.4f, 0.8f) * (0.5f + 0.5f * st->high_env);
+			g->e = us_randr(r, 0.55f, 1.0f) * (0.5f + 0.5f * us_sat(st->high_env + st->shm));
 			g->L = us_randr(r, 0.6f, 1.0f);
+			g->age = 0;
+			g->life = us_randr(r, 0.18f, 0.4f);
 		}
+		st->glint_acc = fminf(st->glint_acc, 4.0f);
 		for (int i = 0; i < st->ngl;) {
 			glint_t *g = &st->gl[i];
-			g->e *= expf(-dt / 0.07f);
-			if (g->e < 0.04f) {
+			g->age += rdt;
+			if (g->age >= g->life) {
 				*g = st->gl[--st->ngl];
 				continue;
 			}
-			float v = us_sat(g->e * 1.2f);
+			float ge = g->e * sinf(US_PI * g->age / g->life);
+			float v = us_sat(ge * 1.2f);
 			if (ctx->crisp) {
 				int px = (int)(g->x * c->s), py = (int)(g->y * c->s);
 				us_put(c, px, py, v, US_MAT_LIGHT);
@@ -2469,10 +2905,10 @@ caustics_done:
 				}
 			} else {
 				/* a four-point star: long level arms, shorter upright ones, a bright core */
-				float L = (0.004f + 0.014f * g->e) * g->L;
+				float L = (0.004f + 0.014f * ge) * g->L;
 				hl(c, g->x - L, g->y, g->x + L, g->y, v, US_MAT_LIGHT);
 				hl(c, g->x, g->y - L * 0.6f, g->x, g->y + L * 0.6f, v * 0.8f, US_MAT_LIGHT);
-				us_point(c, g->x, g->y, 0.0012f + 0.001f * g->e, v, US_MAT_LIGHT);
+				us_point(c, g->x, g->y, 0.0012f + 0.001f * ge, v, US_MAT_LIGHT);
 			}
 			i++;
 		}
@@ -2486,7 +2922,8 @@ caustics_done:
 			float cx, cy;
 			pond_pt(st, st->dk_th[i] + 0.03f * us_noise2(t * 0.02f, i * 3.7f), st->dk_k[i], &cx, &cy);
 			for (int k = 0; k < nper; k++) {
-				float x = cx + st->dk_dx[i][k], y = cy + st->dk_dy[i][k], lift = 0.0f;
+				float gd = gust_at(st, cx, cy) * 0.03f; /* the raft slides a little downwind as the gust passes */
+				float x = cx + st->dk_dx[i][k] + st->wdx * gd, y = cy + st->dk_dy[i][k] + st->wdy * gd, lift = 0.0f;
 				/* only the strong rings (the kick's) rock the raft: the fronds ride up the crest and catch the light */
 				for (int g = 0; g < st->nrg; g++) {
 					ring_t *rg = &st->rg[g];
@@ -2564,10 +3001,11 @@ caustics_done:
 			p->y = y;
 			p->rot += (p->vr + 0.6f * p->bob * sinf(p->bph * 0.7f)) * dt;
 			p->bob *= expf(-dt * 1.2f);
-			p->jolt *= expf(-rdt / 0.13f);
+			p->jt *= expf(-rdt / 0.25f);
+			p->jolt = us_approach(p->jolt, p->jt, 0.07f, rdt); /* it rides up the splash's wave, then settles */
 			p->bph += dt * (3.0f + 2.0f * p->bob);
 			/* the mids rock the pads, each on its own rhythm */
-			p->rock = us_approach(p->rock, a->mid * (0.6f + 0.4f * sinf(i * 2.1f)), 0.25f, rdt);
+			p->rock = us_approach(p->rock, (0.6f * a->mid + 0.6f * st->ri) * (0.6f + 0.4f * sinf(i * 2.1f)), 0.25f, rdt);
 			p->rph += dt * (2.0f + 0.25f * (i % 4) + 2.0f * p->rock);
 			float bobs = 1.0f + 0.05f * p->bob * sinf(p->bph) + 0.04f * p->rock * sinf(p->rph * 0.5f) + 0.1f * p->jolt;
 			float R = p->R * bobs;
@@ -2581,7 +3019,7 @@ caustics_done:
 				/* each lotus opens to its own band of the spectrum */
 				int bi = 6 + (i * 7) % (US_NBANDS - 8);
 				float be = a->bands[bi];
-				p->open = us_approach(p->open, be, be > p->open ? 0.08f : 0.5f, rdt);
+				p->open = us_approach(p->open, be, be > p->open ? 0.16f : 0.5f, rdt);
 				float fr = p->R * 0.42f * bloom * (0.7f + 0.55f * p->open);
 				for (int q = 0; q < 8; q++) {
 					float pa = p->rot * 0.5f + q * US_TAU / 8 + (q & 1) * (0.2f + 0.25f * p->open);
@@ -2894,6 +3332,7 @@ caustics_done:
 	if (hat_go)
 		st->hat_i++;
 	draw_overhang(c, st, ctx, wind);
+	willow2(c, st, ctx, wind);
 
 	/* ---- leaves falling from the tree: the low mids rustle the crown loose; they spin down and settle ---- */
 	{
@@ -2986,9 +3425,9 @@ caustics_done:
 				add_ring(st, f->x - cosf(f->hd) * 0.026f, f->y - sinf(f->hd) * 0.026f, 0.5f, 0.03f, 1.0f, 1);
 				f->tap = 0;
 			}
-			f->wph += dt * (40.0f + 30.0f * a->centroid);
-			float wv = 0.3f + 0.35f * a->centroid + 0.15f * us_sat(sp * 3.0f);
-			draw_dragonfly(c, ctx->crisp, f, wv, 0.4f + a->centroid);
+			f->wph += dt * (40.0f + 30.0f * st->cen_env);
+			float wv = 0.3f + 0.35f * st->cen_env + 0.25f * st->shm + 0.15f * us_sat(sp * 3.0f);
+			draw_dragonfly(c, ctx->crisp, f, wv, 0.4f + st->cen_env);
 		}
 		if (snare_go)
 			st->fly_i++;
