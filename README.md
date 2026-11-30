@@ -111,11 +111,13 @@ Restart OBS, then **Sources → + → Understory (living nature)**.
 
 ## Install (Windows x64, OBS 32)
 
-Download `understory-windows-x64.zip` from the
-[latest release](https://github.com/om-i-god/understory/releases/latest), unzip it, then in
-an administrator PowerShell in that folder:
+Download `understory-windows-x64.zip` from the [latest release](https://github.com/om-i-god/understory/releases/latest), unzip it,
+and run `install.ps1` in an administrator PowerShell. With the GitHub CLI that is:
 
 ```powershell
+gh release download -R om-i-god/understory -p understory-windows-x64.zip
+Expand-Archive understory-windows-x64.zip -DestinationPath understory-windows-x64
+cd understory-windows-x64
 powershell -ExecutionPolicy Bypass -File install.ps1   # copies understory\ into C:\ProgramData\obs-studio\plugins\
 ```
 
